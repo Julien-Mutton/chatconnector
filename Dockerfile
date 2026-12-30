@@ -8,5 +8,5 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /whatsmcp . && mkdir /d
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /whatsmcp /whatsmcp
 COPY --from=build --chown=nonroot:nonroot /data /data
-ENV DATA_DIR=/data
+ENV DATA_DIR=/data LISTEN=:8080
 ENTRYPOINT ["/whatsmcp"]

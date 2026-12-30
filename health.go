@@ -109,7 +109,7 @@ func (a *app) watch(dataDir, pingURL string, restart func()) {
 			publicFails = 0
 			a.health.clear("public")
 		} else if publicFails++; publicFails >= maxPublicFails {
-			a.health.set("public", "AI apps cannot reach "+a.publicURL+". Check the tailscale container")
+			a.health.set("public", "AI apps cannot reach "+a.publicURL+". Check the tunnel (tailscale container)")
 		}
 
 		if err := a.store.purge(); err != nil {

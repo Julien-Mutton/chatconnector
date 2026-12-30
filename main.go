@@ -58,7 +58,9 @@ func (a *app) routes() http.Handler {
 
 func run() error {
 	publicURL, password, dataDir := os.Getenv("PUBLIC_URL"), os.Getenv("PASSWORD"), os.Getenv("DATA_DIR")
-	if u, err := url.Parse(publicURL); err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" {
+	u, err := url.Parse(publicURL)
+	local := err == nil && u.Scheme == "http" && u.Hostname() == "localhost"
+	if err != nil || u.Scheme != "https" && !local || u.Host == "" || u.Path != "" {
 		return errors.New("PUBLIC_URL must look like https://whatsmcp.your-tailnet.ts.net, with nothing after the host")
 	}
 	if len(password) < minPassword {
@@ -86,7 +88,7 @@ func run() error {
 	defer wa.client.Disconnect()
 	a := &app{publicURL: publicURL, password: password, store: s, health: h, wa: wa}
 
-	server := &http.Server{Addr: ":8080", Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
+	server := &http.Server{Addr: os.Getenv("LISTEN"), Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
 	failed := make(chan error, 1)
 	go func() { failed <- server.ListenAndServe() }()
 	go a.watch(dataDir, os.Getenv("PING_URL"), restart)
