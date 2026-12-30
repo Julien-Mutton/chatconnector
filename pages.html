@@ -1,0 +1,70 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>whatsMCP</title>
+<style>
+:root { color-scheme: light dark }
+body { font: 1rem/1.5 system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem }
+input, button { font: inherit; padding: .6rem .8rem; box-sizing: border-box }
+input { width: 100%; margin: .3rem 0 1rem }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; border: 1px solid; padding: 1rem }
+code { overflow-wrap: anywhere }
+.warn { border-left: .3rem solid #c60; padding-left: 1rem }
+.code { font-size: 2rem; letter-spacing: .15em }
+</style>
+<h1>whatsMCP</h1>{{end}}
+
+{{define "password"}}{{with .Error}}<p role="alert" class="warn">{{.}}</p>{{end}}
+<label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label>{{end}}
+
+{{define "message"}}{{template "head"}}<p>{{.}}</p>{{end}}
+
+{{define "login"}}{{template "head"}}
+<form method="post" action="/login">
+<input type="hidden" name="next" value="{{.Next}}">
+{{template "password" .}}
+<button>Log in</button>
+</form>{{end}}
+
+{{define "authorize"}}{{template "head"}}
+<p><strong>{{.Host}}</strong> wants to read your WhatsApp messages and prepare drafts.</p>
+<p class="warn">Continue only if you started this yourself, just now, from that app.</p>
+<form method="post" action="/authorize">
+<input type="hidden" name="response_type" value="code">
+<input type="hidden" name="code_challenge_method" value="S256">
+<input type="hidden" name="client_id" value="{{.Client}}">
+<input type="hidden" name="redirect_uri" value="{{.Redirect}}">
+<input type="hidden" name="code_challenge" value="{{.Challenge}}">
+<input type="hidden" name="state" value="{{.State}}">
+<input type="hidden" name="resource" value="{{.Resource}}">
+{{template "password" .}}
+<button>Allow</button>
+</form>{{end}}
+
+{{define "home"}}{{template "head"}}
+<p>WhatsApp: <strong>{{if not .Paired}}not linked{{else if .Online}}connected{{else}}disconnected, retrying{{end}}</strong></p>
+{{range .Problems}}<p class="warn">{{.}}</p>{{end}}
+<p>MCP address for your AI apps:<br><code>{{.MCP}}</code></p>
+{{if not .Paired}}
+<h2>Link WhatsApp</h2>
+<form method="post" action="/pair">
+<label>Your WhatsApp number, with country code<input type="tel" name="phone" placeholder="+351 912 345 678" required></label>
+<button>Get linking code</button>
+</form>{{end}}{{end}}
+
+{{define "code"}}{{template "head"}}
+<p class="code"><strong>{{.}}</strong></p>
+<p>On your phone: WhatsApp &rarr; Linked devices &rarr; Link a device &rarr; Link with phone number instead. Enter the code within two minutes.</p>
+<p><a href="/">Check the connection</a></p>{{end}}
+
+{{define "approve"}}{{template "head"}}
+<p>To: <strong>{{or .Name "Unnamed chat"}}</strong><br><code>{{.Draft.Chat}}</code></p>
+<pre>{{.Draft.Text}}</pre>
+{{range .Risks}}<p class="warn">{{.}}</p>{{end}}
+{{if eq .Draft.State "pending"}}
+<form method="post" action="/approve/{{.Draft.ID}}">
+<button name="action" value="approve">Approve and send</button>
+<button name="action" value="reject">Reject</button>
+</form>
+{{else}}<p>State: <strong>{{.Draft.State}}</strong></p>{{end}}{{end}}
