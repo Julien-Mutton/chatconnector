@@ -117,4 +117,4 @@ ChatConnector is free software under the [GNU General Public License, version 3]
 
 It contains libraries by other people, under the GPL-3, MPL-2, Apache-2, MIT, BSD and ISC licenses. [ui/licenses.txt](ui/licenses.txt) lists all of them with their full texts, and the app shows it under **Settings**, under **About**. After changing a dependency, run `go run ./packaging/licenses`.
 
-ChatConnector is an independent project. It is not affiliated with or endorsed by WhatsApp, Meta, Anthropic, OpenAI or Google.
+ChatConnector is an independent project. It is not affiliated with or endorsed by WhatsApp, Meta, Anthropic, OpenAI or Google. Their names and logos are their trademarks and only show which app is meant.
