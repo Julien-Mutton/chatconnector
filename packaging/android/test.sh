@@ -37,7 +37,7 @@ adb shell cmd uimode night yes >/dev/null; sleep 6; shot 1-start-dark; adb shell
 api password '{"new":"only for this test"}' >/dev/null
 wait_for 45 '[ "$(state "s[\"tunnel\"][\"login_url\"][:27]")" = "https://login.tailscale.com" ]' "Tailscale is reached and offers a sign-in"
 on_top() { adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$1"; }
-in_page() { # runs JavaScript in the app's window
+run_js() { # runs JavaScript in the app's window
   adb forward tcp:9222 "localabstract:webview_devtools_remote_$(adb shell pidof $app:window)" >/dev/null
   node --experimental-websocket -e '
     fetch("http://127.0.0.1:9222/json").then(r => r.json()).then(pages => {
@@ -46,22 +46,26 @@ in_page() { # runs JavaScript in the app's window
       ws.onmessage = m => { const failed = JSON.parse(m.data).result?.exceptionDetails; if (failed) console.error(failed); process.exit(failed ? 1 : 0) }
     })' "$1"
 }
+# Google Play services restarts now and then on a new phone, and Android closes the window with it.
+closed() {
+  ! adb shell pidof $app:window >/dev/null &&
+    adb logcat -d | grep -E "Killing [0-9]+:$app:window|Process $app:window .*has died" | tail -1 | grep -q FontsProvider
+}
+in_page() { run_js "$1" || { closed && echo "note: Google Play services closed the window" && adb shell am start -W -n $app/.MainActivity >/dev/null && sleep 6 && run_js "$1"; }; }
 server=$(adb shell pgrep libchatconn | tr '\n' ' ')
 adb shell "run-as $app sh -c 'kill -9 \$(pidof $app:window)'"; sleep 2
 [ -n "$server" ] && [ "$(adb shell pgrep libchatconn | tr '\n' ' ')" = "$server" ] && echo "ok: the server keeps running when Android ends the window" || { echo "FAILED: the server ended with the window"; exit 1; }
 adb shell am start -W -n $app/.MainActivity >/dev/null
 press_sign_in='document.querySelector("#step form .primary").click(); document.querySelector("#step a.primary").click()'
-# Google Play services restarts now and then on a new phone and closes the window with it.
-wait_for 15 "in_page \"\$press_sign_in\" || { adb shell am start -W -n $app/.MainActivity >/dev/null; false; }" "Tailscale can be chosen and its sign-in pressed"
+wait_for 15 "run_js \"\$press_sign_in\" || { adb shell am start -W -n $app/.MainActivity >/dev/null; false; }" "Tailscale can be chosen and its sign-in pressed"
 wait_for 10 'on_top chrome' "the Tailscale sign-in opens in the browser"
 sleep 5; shot 2-sign-in
 # Nobody can sign in here, so the window is told that it happened.
 signed_in() {
-  on_top chrome && in_page 'window.fetch = (real => async (url, o) => { const r = await real(url, o); return url === "/api/state" ? Response.json({ ...await r.json(), tunnel: { state: "enable", enable_url: "https://login.tailscale.com/f/funnel" } }) : r })(window.fetch)' || return 1
+  on_top chrome && run_js 'window.fetch = (real => async (url, o) => { const r = await real(url, o); return url === "/api/state" ? Response.json({ ...await r.json(), tunnel: { state: "enable", enable_url: "https://login.tailscale.com/f/funnel" } }) : r })(window.fetch)' || return 1
   for _ in $(seq 10); do on_top MainActivity && return; sleep 2; done; return 1
 }
-closed() { ! adb shell pidof $app:window >/dev/null; }
-sign_in_again() { adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 6; in_page "$press_sign_in"; sleep 5; }
+sign_in_again() { adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 6; run_js "$press_sign_in"; sleep 5; }
 wait_for 3 'signed_in || { closed && sign_in_again; false; }' "the app comes back by itself after the sign-in"
 sleep 1; shot 2-signed-in
 in_page 'location.reload()'
