@@ -7,6 +7,7 @@ report() {
   echo "--- processes"; adb shell ps -A -o PID,PPID,NAME,ARGS | grep -i whatsmcp || true
   echo "--- files"; adb shell run-as $app ls -la files files/.config/whatsMCP || true
   echo "--- program log"; adb shell run-as $app cat files/.config/whatsMCP/whatsmcp.log | grep -vi auth_url | tail -30 || true
+  echo "--- services"; adb shell dumpsys activity services $app | head -40 || true
   echo "--- crashes"; adb logcat -b crash -d | tail -40 || true; adb logcat -d | grep -E "Killing|died|Force stopping" | grep -iE "whatsmcp|webview|chrome" | tail -15 || true
   echo "--- system log"; adb logcat -d | grep -iE 'whatsmcp|AndroidRuntime|SIGSYS|E Go  ' | tail -25 || true
 }
@@ -90,4 +91,4 @@ adb reboot; adb wait-for-device; sleep 10; adb wait-for-device; adb forward tcp:
 wait_for 90 "$answers" "it starts with the phone, without opening the app"
 
 enter; api quit '{}' >/dev/null; sleep 4
-wait_for 10 '! adb shell dumpsys activity services $app | grep -q ServiceRecord' "quit ends the service and its notification"
+wait_for 10 '! adb shell pgrep libwhatsmcp && ! adb shell dumpsys activity services $app | grep -q isForeground=true' "quit ends the server and its notification"
