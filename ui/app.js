@@ -160,13 +160,12 @@ function passwordForm(saveLabel, extra, saved) {
     if (failed === true) saved?.()
   } },
     h('label', 'New password', { for: 'pw-new' }), h('div.reveal', input, eye),
-    h('p.muted', { id: 'pw-hint' }, 'At least 12 characters. ', h('a', 'Create a strong one for me', { href: '#', onclick: e => {
-      e.preventDefault()
+    h('p.muted', { id: 'pw-hint' }, 'At least 12 characters.'), h('button', 'Create a strong one for me', { type: 'button', onclick: () => {
       const letters = 'abcdefghijkmnpqrstuvwxyz23456789'
       input.value = [...crypto.getRandomValues(new Uint8Array(20))].map(n => letters[n % 32]).join('').match(/.{5}/g).join('-')
       reveal(true)
       navigator.clipboard.writeText(input.value).then(() => say('Copied. Save it in your password manager.'), () => say('Save it in your password manager.'))
-    } })),
+    } }),
     error, h('div.actions', extra, h('button.primary', saveLabel)))
 }
 
@@ -388,7 +387,8 @@ const otherLanguage = (kind = '.quiet') => language === 'pt-BR' ? button('Englis
 const notNow = () => h('button.quiet', 'Not now', { type: 'button', onclick: () => { localStorage.later = 1; show({}) } })
 
 const setup = {
-  password: () => screen('Choose a password', 'You need it to connect an AI app and to approve messages.', passwordForm('Continue', otherLanguage())),
+  password: () => screen('Create a new password', 'Make one up now, just for ChatConnector. It is not your WhatsApp or Google password.',
+    h('p', 'You will need it to connect AI apps and to approve messages, so save it somewhere safe.'), passwordForm('Create password', otherLanguage())),
   address: addressStep,
   whatsapp: whatsappStep,
   allow: () => window.androidApp
