@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
-      - run: packaging/android/build.sh dev test.apk amd64
+      - run: packaging/android/build.sh dev test.apk amd64 arm64 # arm64: to try it on a real phone
       - name: Start a virtual phone
         run: |
           sudo chmod 666 /dev/kvm
@@ -30,6 +30,8 @@ jobs:
             sleep 3
           done
           tail -40 emulator.log; exit 1
+      - uses: actions/upload-artifact@v4
+        with: { name: android-test-app, path: test.apk }
       - run: packaging/android/test.sh test.apk screenshots
       - uses: actions/upload-artifact@v4
         if: always()
