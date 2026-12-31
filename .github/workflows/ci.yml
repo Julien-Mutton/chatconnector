@@ -24,5 +24,22 @@ jobs:
         env: { TEST_AUTOSTART: "${{ matrix.os != 'ubuntu-latest' && '1' || '' }}" } # the Linux runner has no user session
       - run: go build -o ChatConnector.exe .
       - run: packaging/smoke.sh ./ChatConnector.exe
+  ubuntu-package:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-22.04, ubuntu-24.04] }
+    runs-on: ${{ matrix.os }}
+    env: { CGO_ENABLED: "0" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go build -o program . && packaging/deb.sh v0.0.1 program chatconnector.deb
+      - run: sudo apt-get update && sudo apt-get install -y ./chatconnector.deb desktop-file-utils
+      - run: desktop-file-validate /usr/share/applications/chatconnector.desktop
+      - run: packaging/smoke.sh chatconnector
+      - name: The program is the user's own file, so the app can update itself
+        run: test -O ~/.local/share/ChatConnector/ChatConnector
+      - run: sudo apt-get remove -y chatconnector && ! command -v chatconnector
   android:
     uses: ./.github/workflows/android.yml

@@ -27,6 +27,7 @@ jobs:
           rm -f ./*.syso
           build linux amd64 dist/ChatConnector-linux-amd64
           build linux arm64 dist/ChatConnector-linux-arm64
+          packaging/deb.sh "$GITHUB_REF_NAME" dist/ChatConnector-linux-amd64 dist/ChatConnector-ubuntu.deb
       - name: Copies under the old name, which whatsMCP 1.4 and older look for when they update
         run: for file in windows.exe linux-amd64 linux-arm64; do cp "dist/ChatConnector-$file" "dist/whatsMCP-$file"; done
       - uses: actions/download-artifact@v4

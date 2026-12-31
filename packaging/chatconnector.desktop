@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ChatConnector
+Comment=Use your WhatsApp from Claude, ChatGPT and other AI apps
+Comment[pt_BR]=Use o seu WhatsApp no Claude, no ChatGPT e em outras IAs
+Exec=chatconnector
+Icon=chatconnector
+Terminal=false
+Categories=Network;InstantMessaging;
