@@ -117,6 +117,11 @@ func (s *messageStore) groupNames(ctx context.Context) (map[string]string, error
 	return names, rows.Err()
 }
 
+func (s *messageStore) count(ctx context.Context) (messages, chats int, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT count(*), count(DISTINCT chat) FROM messages`).Scan(&messages, &chats)
+	return
+}
+
 type chat struct {
 	Chat     string `json:"chat"`
 	Name     string `json:"name,omitempty"`

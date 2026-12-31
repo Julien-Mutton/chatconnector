@@ -23,7 +23,7 @@ You need a server with Docker (about 2 GB of memory for the build) and a free [T
    docker compose up -d --build
    ```
 3. In the Tailscale console, open the `whatsmcp` machine and choose **Disable key expiry**. Without this the address stops working after about six months.
-4. Open your `PUBLIC_URL`, log in, enter your phone number and type the code into WhatsApp > Linked devices > Link with phone number.
+4. Open your `PUBLIC_URL`, log in, press **Show QR code** and scan it with WhatsApp > Linked devices > Link a device. If you cannot scan, the page also offers a code to type.
 
 History arrives over the next minutes. WhatsApp decides how far back it goes.
 

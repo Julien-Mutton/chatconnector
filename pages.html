@@ -11,6 +11,7 @@ input { width: 100%; margin: .3rem 0 1rem }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; border: 1px solid; padding: 1rem }
 code { overflow-wrap: anywhere }
 .warn { border-left: .3rem solid #c60; padding-left: 1rem }
+.qr { width: 100%; max-width: 22rem; image-rendering: pixelated }
 .code { font-size: 2rem; letter-spacing: .15em }
 </style>
 <h1>whatsMCP</h1>{{end}}
@@ -43,19 +44,38 @@ code { overflow-wrap: anywhere }
 </form>{{end}}
 
 {{define "home"}}{{template "head"}}
-<p>WhatsApp: <strong>{{if not .Paired}}not linked{{else if .Online}}connected{{else}}disconnected, retrying{{end}}</strong></p>
+<p>WhatsApp: <strong>{{if not .Paired}}not linked{{else if .Online}}connected{{else}}disconnected, retrying{{end}}</strong><br>
+Saved: {{.Messages}} messages from {{.Chats}} chats</p>
 {{range .Problems}}<p class="warn">{{.}}</p>{{end}}
-<p>MCP address for your AI apps:<br><code>{{.MCP}}</code></p>
 {{if not .Paired}}
-<h2>Link WhatsApp</h2>
+<h2>1. Link WhatsApp</h2>
+<form action="/link"><button>Show QR code</button></form>
+<details>
+<summary>Cannot scan? Use a code instead</summary>
 <form method="post" action="/pair">
 <label>Your WhatsApp number, with country code<input type="tel" name="phone" placeholder="+351 912 345 678" required></label>
 <button>Get linking code</button>
-</form>{{end}}{{end}}
+</form>
+</details>
+{{end}}
+<h2>{{if not .Paired}}2. {{end}}Connect your AI app</h2>
+<p>Address:<br><code>{{.MCP}}</code></p>
+<ul>
+<li><strong>Claude:</strong> Settings &rarr; Connectors &rarr; Add custom connector, and paste the address.</li>
+<li><strong>ChatGPT</strong> (website; Business, Enterprise or Edu): add a custom MCP server, paste the address and choose OAuth.</li>
+<li><strong>Gemini CLI:</strong> add <code>"whatsapp": {"httpUrl": "{{.MCP}}"}</code> to <code>mcpServers</code> in <code>~/.gemini/settings.json</code>, then run <code>/mcp auth whatsapp</code>.</li>
+</ul>
+<p>The app then opens this server's login page. Leave client ID and secret empty. Afterwards, ask it: &ldquo;List my latest WhatsApp chats&rdquo;.</p>{{end}}
+
+{{define "link"}}{{template "head"}}
+<p>On your phone: WhatsApp &rarr; Linked devices &rarr; Link a device, then scan this. The page updates by itself.</p>
+{{with .Error}}<p role="alert" class="warn">{{.}}</p>{{end}}
+<img src="{{.Image}}" alt="QR code for linking WhatsApp" class="qr">
+<p><a href="/">Back</a></p>{{end}}
 
 {{define "code"}}{{template "head"}}
 <p class="code"><strong>{{.}}</strong></p>
-<p>On your phone: WhatsApp &rarr; Linked devices &rarr; Link a device &rarr; Link with phone number instead. Enter the code within two minutes.</p>
+<p>On your phone: WhatsApp &rarr; Linked devices &rarr; Link a device &rarr; Link with phone number instead. Enter the code right away; it lasts about two minutes.</p>
 <p><a href="/">Check the connection</a></p>{{end}}
 
 {{define "approve"}}{{template "head"}}

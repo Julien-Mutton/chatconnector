@@ -5,7 +5,7 @@ Read `README.md` for what this is and how to install it. This file holds only wh
 ## Where it stands
 
 - Code complete; CI runs the tests, builds the image and restarts the container.
-- Proven with a real WhatsApp Business number: linking by code, history sync (13,500+ messages from 125 chats in the first minutes), recovery after a kill.
+- Proven with a real WhatsApp Business number: linking by typed code (the QR page was added later and has not been scanned with a phone yet), history sync (13,500+ messages from 125 chats in the first minutes), recovery after a kill.
 - Proven over a public HTTPS tunnel with a script that uses ChatGPT's callback address: registration, login, token, tool list and `status`.
 - **Not proven:** a draft approved and delivered to a real chat; a connection made from the real ChatGPT or Claude apps; the Tailscale container.
 

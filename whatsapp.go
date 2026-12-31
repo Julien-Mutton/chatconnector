@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -25,6 +26,9 @@ type whatsapp struct {
 	health    *health
 	restart   func()
 	lastError atomic.Value
+
+	linkMu sync.Mutex
+	qr     string // empty when no linking attempt is running
 }
 
 func newWhatsapp(ctx context.Context, dir string, s *messageStore, h *health, restart func()) (*whatsapp, error) {
@@ -70,14 +74,20 @@ func (w *whatsapp) Paired() bool      { return w.client.Store.ID != nil }
 func (w *whatsapp) Online() bool      { return w.client.IsLoggedIn() && w.client.IsConnected() }
 func (w *whatsapp) LastError() string { return w.lastError.Load().(string) }
 
-// Pair returns the code the owner types into the phone.
-func (w *whatsapp) Pair(ctx context.Context, phone string) (string, error) {
+// QR returns the current linking code as QR text, starting a linking attempt if none is running.
+// An attempt lasts under three minutes and changes its code every 20 to 60 seconds.
+func (w *whatsapp) QR() (string, error) {
+	w.linkMu.Lock()
+	defer w.linkMu.Unlock()
 	if w.Paired() {
 		return "", errors.New("WhatsApp is already linked")
 	}
+	if w.qr != "" {
+		return w.qr, nil
+	}
 	w.client.Disconnect()
-	// Not the request context: the connection has to outlive this request until the code is entered.
-	qr, err := w.client.GetQRChannel(context.Background())
+	// Not a request context: the attempt has to outlive the page load that started it.
+	codes, err := w.client.GetQRChannel(context.Background())
 	if err != nil {
 		return "", err
 	}
@@ -85,20 +95,46 @@ func (w *whatsapp) Pair(ctx context.Context, phone string) (string, error) {
 		return "", err
 	}
 	select {
-	case first := <-qr:
+	case first := <-codes:
 		if first.Event != whatsmeow.QRChannelEventCode {
 			return "", fmt.Errorf("WhatsApp answered %q: %v", first.Event, first.Error)
 		}
+		w.qr = first.Code
 	case <-time.After(20 * time.Second):
+		w.client.Disconnect()
 		return "", errors.New("WhatsApp did not answer in time")
 	}
-	go func() {
-		for item := range qr {
-			if item.Event != whatsmeow.QRChannelEventCode {
-				slog.Info("linking ended", "result", item.Event, "err", item.Error)
-			}
+	go w.followQR(codes)
+	return w.qr, nil
+}
+
+func (w *whatsapp) followQR(codes <-chan whatsmeow.QRChannelItem) {
+	for item := range codes {
+		if item.Event == whatsmeow.QRChannelEventCode {
+			w.setQR(item.Code)
+			continue
 		}
-	}()
+		slog.Info("linking", "result", item.Event, "err", item.Error)
+		if item != whatsmeow.QRChannelSuccess && item != whatsmeow.QRChannelTimeout {
+			w.lastError.Store(fmt.Sprintf("Linking failed: %s %v", item.Event, item.Error))
+		}
+	}
+	// The library disconnects just after closing the channel; a new attempt before that would be cut off.
+	time.Sleep(time.Second)
+	w.setQR("")
+}
+
+func (w *whatsapp) setQR(code string) {
+	w.linkMu.Lock()
+	w.qr = code
+	w.linkMu.Unlock()
+}
+
+// Pair returns a code the owner types into the phone instead of scanning the QR code.
+func (w *whatsapp) Pair(ctx context.Context, phone string) (string, error) {
+	if _, err := w.QR(); err != nil {
+		return "", err
+	}
 	return w.client.PairPhone(ctx, phone, true, whatsmeow.PairClientChrome, "Chrome (Linux)")
 }
 
@@ -157,7 +193,10 @@ func (w *whatsapp) handle(evt any) bool {
 		err = w.store.setGroupName(ctx, e.JID.String(), e.Name)
 	case *events.Connected:
 		w.lastError.Store("")
-		go w.saveGroupNames(ctx)
+		go func() {
+			w.health.clear("whatsapp")
+			w.saveGroupNames(ctx)
+		}()
 	case *events.LoggedOut:
 		w.health.notify("WhatsApp unlinked this server (" + e.Reason.String() + "). It has to be linked again")
 		// The library deletes the dead session concurrently with this event; restarting before that is done would load it again.

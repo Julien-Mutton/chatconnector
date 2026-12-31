@@ -22,6 +22,7 @@ type messenger interface {
 	Paired() bool
 	Online() bool
 	LastError() string
+	QR() (string, error)
 	Pair(ctx context.Context, phone string) (string, error)
 	Send(ctx context.Context, chat, text string) error
 	Contacts(ctx context.Context) (map[string]string, error)

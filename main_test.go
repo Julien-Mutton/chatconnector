@@ -35,12 +35,14 @@ const (
 )
 
 type fakeWhatsapp struct {
-	offline bool
-	sendErr error
-	sent    []string
+	unlinked bool
+	offline  bool
+	sendErr  error
+	sent     []string
 }
 
-func (f *fakeWhatsapp) Paired() bool                                 { return true }
+func (f *fakeWhatsapp) Paired() bool                                 { return !f.unlinked }
+func (f *fakeWhatsapp) QR() (string, error)                          { return "2@test", nil }
 func (f *fakeWhatsapp) Online() bool                                 { return !f.offline }
 func (f *fakeWhatsapp) LastError() string                            { return "" }
 func (f *fakeWhatsapp) Pair(context.Context, string) (string, error) { return "ABCD-EFGH", nil }
@@ -493,5 +495,24 @@ func TestSaveMessage(t *testing.T) {
 	if w.handle(&events.Message{Message: &waE2E.Message{Conversation: proto.String("x")}, Info: types.MessageInfo{
 		MessageSource: types.MessageSource{Chat: pn, Sender: pn}}}) {
 		t.Error("a message that was not saved was acknowledged")
+	}
+}
+
+func TestLinkPage(t *testing.T) {
+	f := newFixture(t)
+	f.wa.unlinked = true
+	if resp, _ := f.get("/link"); resp.StatusCode != 303 {
+		t.Fatal("the QR code is visible without login")
+	}
+	f.login()
+	if resp, body := f.get("/link"); resp.Header.Get("Refresh") == "" || !strings.Contains(body, `src="data:image/png;base64,`) {
+		t.Error(body)
+	}
+	if _, body := f.get("/"); !strings.Contains(body, "Show QR code") || !strings.Contains(body, f.publicURL+"/mcp") || !strings.Contains(body, "3 messages from 2 chats") {
+		t.Error(body)
+	}
+	f.wa.unlinked = false
+	if resp, _ := f.get("/link"); resp.Header.Get("Location") != "/" {
+		t.Error("the QR page stays open after linking")
 	}
 }

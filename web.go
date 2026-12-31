@@ -4,11 +4,14 @@ import (
 	"context"
 	"database/sql"
 	_ "embed"
+	"encoding/base64"
 	"errors"
 	"html/template"
 	"log/slog"
 	"net/http"
 	"regexp"
+
+	"rsc.io/qr"
 )
 
 //go:embed pages.html
@@ -24,7 +27,7 @@ const sessionCookie = "__Host-session"
 func render(w http.ResponseWriter, status int, page string, data any) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'")
 	h.Set("Referrer-Policy", "same-origin")
 	h.Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
@@ -44,6 +47,7 @@ func (a *app) webRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /login", a.login)
 	mux.HandleFunc("GET /{$}", a.loggedIn(a.home))
+	mux.HandleFunc("GET /link", a.loggedIn(a.link))
 	mux.HandleFunc("POST /pair", a.loggedIn(a.pair))
 	mux.HandleFunc("GET /approve/{id}", a.loggedIn(a.approvePage))
 	mux.HandleFunc("POST /approve/{id}", a.loggedIn(a.approve))
@@ -88,8 +92,36 @@ func (a *app) loggedIn(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (a *app) home(w http.ResponseWriter, r *http.Request) {
+	messages, chats, err := a.store.count(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
 	render(w, http.StatusOK, "home", map[string]any{
 		"Paired": a.wa.Paired(), "Online": a.wa.Online(), "Problems": a.health.list(), "MCP": a.publicURL + "/mcp",
+		"Messages": messages, "Chats": chats,
+	})
+}
+
+func (a *app) link(w http.ResponseWriter, r *http.Request) {
+	if a.wa.Paired() {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	text, err := a.wa.QR()
+	if err != nil {
+		render(w, http.StatusBadGateway, "message", "Could not get a QR code: "+err.Error()+". Reload to try again.")
+		return
+	}
+	code, err := qr.Encode(text, qr.L)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	w.Header().Set("Refresh", "5") // follows the changing code, and leaves for the start page once linked
+	render(w, http.StatusOK, "link", map[string]any{
+		"Image": template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG())),
+		"Error": a.wa.LastError(),
 	})
 }
 
