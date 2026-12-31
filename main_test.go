@@ -1017,3 +1017,24 @@ func TestPortuguese(t *testing.T) {
 		}
 	}
 }
+
+func TestReportHidesPrivateDetails(t *testing.T) {
+	log := `time=2026-12-31T07:52:19.856-05:00 level=INFO msg="public address ready" url=https://mine.tail1234.ts.net
+time=2026-12-31T07:52:19.856-05:00 level=WARN msg="Error decrypting message 3A5FF786AC0EFECDCAD6 from 5511912345678@lid in 120363012345678901@g.us: no sender key for 5511912345678_1:0"
+time=2026-12-31T07:53:19.856-05:00 level=ERROR msg="Problem: This device cannot open https://mine.tail1234.ts.net. A new address" err="dial tcp 192.168.1.20:443 [fd7a:115c:a1e0::1]:443"
+time=2026-12-31T07:54:19.856-05:00 level=ERROR msg="call +55 11 91234-5678" file=/home/someone/.config/x.db also="C:\\Users\\someone\\x" alerts=https://ntfy.sh/chatconnector-ab12cd34 mail=someone@example.com`
+	got := report(log)
+	for _, secret := range []string{"5511912345678", "120363012345678901", "3A5FF786", "mine", "tail1234", "192.168", "fd7a", "91234", "someone", "ab12cd34", "2026", "public address ready"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("%q is in the report:\n%s", secret, got)
+		}
+	}
+	for _, useful := range []string{"07:53 level=ERROR", "Error decrypting message", "no sender key", "This device cannot open"} {
+		if !strings.Contains(got, useful) {
+			t.Errorf("%q is missing:\n%s", useful, got)
+		}
+	}
+	if long := report(strings.Repeat(log+"\n", 100)); len(long) > maxReport {
+		t.Error(len(long))
+	}
+}

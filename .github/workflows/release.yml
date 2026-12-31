@@ -11,7 +11,7 @@ jobs:
     secrets: inherit
   release:
     needs: android
-    runs-on: macos-latest # the only system that can assemble the Mac app; Go builds the others from here
+    runs-on: ubuntu-latest
     env: { CGO_ENABLED: "0" }
     steps:
       - uses: actions/checkout@v4
@@ -27,8 +27,25 @@ jobs:
           rm -f ./*.syso
           build linux amd64 dist/ChatConnector-linux-amd64
           build linux arm64 dist/ChatConnector-linux-arm64
-          build darwin amd64 mac-amd64
-          build darwin arm64 mac-arm64
+      - name: Copies under the old name, which whatsMCP 1.4 and older look for when they update
+        run: for file in windows.exe linux-amd64 linux-arm64; do cp "dist/ChatConnector-$file" "dist/whatsMCP-$file"; done
+      - uses: actions/download-artifact@v4
+        with: { name: android-app, path: dist }
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }
+  mac: # GitHub often has no free Mac for a long time, so the other systems do not wait for it
+    needs: release
+    runs-on: macos-latest # the only system that can assemble the Mac app
+    env: { CGO_ENABLED: "0" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go test ./...
+      - name: Build
+        run: |
+          mkdir dist
+          for arch in amd64 arm64; do GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o mac-$arch .; done
           lipo -create -output dist/ChatConnector-macos mac-amd64 mac-arm64
           codesign --force -s - dist/ChatConnector-macos
       - name: Assemble the Mac app
@@ -50,9 +67,6 @@ jobs:
           pkill ChatConnector; sleep 3
           cp dist/ChatConnector-macos new && mv new ChatConnector.app/Contents/MacOS/ChatConnector
           works
-      - name: Copies under the old name, which whatsMCP 1.4 and older look for when they update
-        run: for file in windows.exe linux-amd64 linux-arm64 macos; do cp "dist/ChatConnector-$file" "dist/whatsMCP-$file"; done
-      - uses: actions/download-artifact@v4
-        with: { name: android-app, path: dist }
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
+      - run: cp dist/ChatConnector-macos dist/whatsMCP-macos # the old name, see above
+      - run: gh release upload "$GITHUB_REF_NAME" dist/*
         env: { GH_TOKEN: "${{ github.token }}" }

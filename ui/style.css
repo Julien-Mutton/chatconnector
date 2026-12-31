@@ -57,6 +57,8 @@ button:disabled { opacity: .6; cursor: progress }
 .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center }
 label { display: block; font-weight: 600; margin: 1rem 0 .3rem }
 input { font: inherit; width: 100%; min-height: 2.75rem; padding: .5rem .8rem; color: var(--ink); background: var(--bg); border: 1px solid var(--control); border-radius: .6rem }
+textarea { display: block; font: inherit; width: 100%; padding: .5rem .8rem; color: var(--ink); background: var(--bg); border: 1px solid var(--control); border-radius: .6rem; resize: vertical }
+#report-details { font: .8rem/1.45 ui-monospace, Consolas, monospace }
 input::placeholder { color: var(--muted); opacity: 1 }
 input[aria-invalid=true] { border-color: var(--bad) }
 .reveal { display: flex; gap: .5rem }

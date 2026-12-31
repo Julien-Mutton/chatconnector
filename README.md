@@ -75,7 +75,9 @@ Most of the time you do nothing:
 
 If WhatsApp stays disconnected for more than two minutes, gets unlinked, or the address stops working, a notification appears on the device that runs ChatConnector. The home screen then offers **Reconnect now** and, for WhatsApp, **Link again**.
 
-**Log** shows what went wrong. On Android it is in **Settings**, under **About**. In **Settings** you can also restart, update, change the password and, on a computer, set up alerts on your phone.
+**Log** shows what went wrong. On Android it is in **Settings**, under **About**. **Report a problem**, there and under **About**, opens an issue on GitHub with the version, the system and the latest errors filled in. The app first removes the phone numbers, addresses and accounts it recognizes, and shows you the text to check. Nothing is published until you press Create on GitHub.
+
+In **Settings** you can also restart, update, change the password and, on a computer, set up alerts on your phone.
 
 ## Speed
 

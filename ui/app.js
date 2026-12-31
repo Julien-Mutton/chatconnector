@@ -237,6 +237,22 @@ const askTailscale = () => ownerOnly(() => dialog('Use Tailscale?', (close, canc
     show({ service: 'tailscale' })
   } }))]))
 
+const askReport = () => dialog('Report a problem', (close, cancel) => {
+  const what = h('textarea', { id: 'report-what', rows: 3, maxlength: 1000, required: true }), details = h('textarea', { id: 'report-details', rows: 7, maxlength: 2500, spellcheck: 'false' })
+  api('report').then(r => { details.value = r.text }, err => say(err.message))
+  return h('form', { onsubmit: e => {
+    e.preventDefault()
+    const body = what.value.trim() + '\n\n```\n' + details.value.trim() + '\n```'
+    open('https://github.com/Julien-Mutton/chatconnector/issues/new?' + new URLSearchParams({ title: what.value.trim().split('\n')[0].slice(0, 80), body }), '_blank')
+    close()
+  } },
+    h('label', 'What went wrong?', { for: 'report-what' }), what,
+    h('label', 'Technical details', { for: 'report-details' }), details,
+    h('p.muted', 'Phone numbers, addresses and accounts that the app recognized were removed. Check the text and delete what else you do not want to share.'),
+    h('p.muted', 'Next, GitHub opens with this text. You need a free account there. Everybody can read it once you press Create.'),
+    h('div.actions', cancel, h('button.primary', 'Continue on GitHub')))
+})
+
 /* ---------- Setup: one small thing per screen ---------- */
 
 function show(change) {
@@ -547,6 +563,7 @@ const sections = {
         state.version !== 'dev' && (u.available && state.mobile ? link('Download', u.download, '.button.primary') : u.available ? button('Update now', 'install-update', {}, 'Updated. Restarting…', '.primary') : button('Check', 'check-update', {}, 'Checked'))),
       item('Language', language === 'pt-BR' ? 'Português' : 'English', otherLanguage('')),
       state.mobile && opens('Log', 'For finding a problem', 'log', '#log'),
+      item('Report a problem', 'So that it can be fixed', does('Report', askReport)),
       item('License', 'Free software under the GNU GPL 3, without warranty', link('Licenses', 'licenses.txt', '.button'), link('Source code', 'https://github.com/Julien-Mutton/chatconnector', '.button')),
       item('Restart', 'Takes a few seconds', button('Restart', 'restart', {}, 'Restarting…')),
       item('Quit', 'Turns ChatConnector off', does('Quit', () => ask('Quit ChatConnector?', 'Your AI apps lose access until you open it again.', 'Quit', 'quit', 'ChatConnector is off'), '.danger'))]
@@ -585,7 +602,7 @@ function log() {
     state.mobile && backLink('#settings/about'), h('h1', 'Log'), h('p.muted', 'It can contain phone numbers, so read it before you share it.'),
     h('section.card',
       h('div.item', h('label.check', h('input.switch', { type: 'checkbox', role: 'switch', checked: errorsOnly, onchange: e => { errorsOnly = e.target.checked; show() } }), 'Only problems'),
-        h('div.row', does('Reload', load), does('Copy', async () => { await navigator.clipboard.writeText(out.innerText); say('Copied') }))),
+        h('div.row', does('Reload', load), does('Copy', async () => { await navigator.clipboard.writeText(out.innerText); say('Copied') }), does('Report a problem', askReport))),
       out),
   ]
 }

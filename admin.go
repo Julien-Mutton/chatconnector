@@ -145,6 +145,7 @@ func (s *service) adminRoutes() http.Handler {
 	private.HandleFunc("GET /api/state", s.stateAPI)
 	private.HandleFunc("GET /api/qr", s.qrAPI)
 	private.HandleFunc("GET /api/log", s.logAPI)
+	private.HandleFunc("GET /api/report", s.reportAPI)
 	for path, action := range map[string]func(context.Context, map[string]string) (any, error){
 		"password":      s.passwordAction,
 		"pair":          s.pairAction,
