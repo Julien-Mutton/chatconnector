@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         window = new WebView(this);
         window.getSettings().setJavaScriptEnabled(true);
+        window.getSettings().setJavaScriptCanOpenWindowsAutomatically(true); // to open the passkey page in the browser
         window.addJavascriptInterface(new Clipboard(), "androidClipboard");
         window.setWebViewClient(new WebViewClient() {
             @Override
