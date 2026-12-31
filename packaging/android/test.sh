@@ -7,7 +7,7 @@ report() {
   echo "--- processes"; adb shell ps -A -o PID,PPID,NAME,ARGS | grep -i whatsmcp || true
   echo "--- files"; adb shell run-as $app ls -la files files/.config/whatsMCP || true
   echo "--- program log"; adb shell run-as $app cat files/.config/whatsMCP/whatsmcp.log | grep -vi auth_url | tail -30 || true
-  echo "--- system log"; adb logcat -d | grep -iE 'whatsmcp|AndroidRuntime|SIGSYS|libc  *:|avc: *denied' | tail -50 || true
+  echo "--- system log"; adb logcat -d | grep -iE 'whatsmcp|AndroidRuntime|SIGSYS|E Go  ' | tail -50 || true
 }
 trap '[ $? = 0 ] || report' EXIT
 shot() { adb exec-out screencap -p >"$shots/$1.png"; }

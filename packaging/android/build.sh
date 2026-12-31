@@ -13,7 +13,7 @@ mkdir -p "$work"/{res,gen,classes,apk}
 for arch in "$@"; do
   case $arch in arm64) abi=arm64-v8a cc=aarch64 ;; amd64) abi=x86_64 cc=x86_64 ;; esac
   mkdir -p "$work/apk/lib/$abi"
-  (cd "$root" && CGO_ENABLED=1 GOOS=android GOARCH=$arch CC=$clang/$cc-linux-android26-clang go build -trimpath \
+  (cd "$root" && CGO_ENABLED=1 GOOS=android GOARCH=$arch CC=$clang/$cc-linux-android26-clang go build -tags sqlite_fts5 -trimpath \
     -ldflags "-s -w -X main.version=$version -extldflags=-Wl,-z,max-page-size=16384" -o "$work/apk/lib/$abi/libwhatsmcp.so" .)
 done
 

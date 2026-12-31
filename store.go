@@ -3,12 +3,9 @@ package main
 import (
 	"context"
 	"database/sql"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
-
-	_ "modernc.org/sqlite"
 )
 
 const schema = `
@@ -60,11 +57,7 @@ type message struct {
 }
 
 func openDB(dir, file string) (*sql.DB, error) {
-	pragmas := url.Values{
-		"_pragma": {"busy_timeout(10000)", "journal_mode(WAL)", "foreign_keys(1)"},
-		"_txlock": {"immediate"},
-	}
-	return sql.Open("sqlite", "file:"+filepath.Join(dir, file)+"?"+pragmas.Encode())
+	return sql.Open(sqliteDriver, "file:"+filepath.Join(dir, file)+"?"+sqliteOptions)
 }
 
 func openStore(dir string) (*messageStore, error) {
