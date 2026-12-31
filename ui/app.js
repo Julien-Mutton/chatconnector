@@ -260,7 +260,7 @@ function home() {
     state.update.available && h('p.notice.warn', `Version ${state.update.latest} is ready. `, h('a', 'Update in Settings', { href: '#settings' })),
     state.drafts.length > 0 && [h('p.group-title', 'Waiting for your approval'),
       h('section.card', state.drafts.map(d => item('Message to ' + (d.name || 'an unnamed chat'), 'Not sent yet', link('Review', d.url, '.button.primary'))))],
-    keptStep || !(offline && now === 'done') && h('div', { id: 'step' }, setup[now]()),
+    !(offline && now === 'done') && (keptStep || h('div', { id: 'step' }, setup[now]())),
   ]
 }
 
@@ -450,7 +450,7 @@ async function refresh() {
     badge.textContent = state.blocked.length
     const now = step()
     const status = document.getElementById('status')
-    const broken = state.problems.length > 0 || (state.whatsapp.linked && !state.whatsapp.online) || state.tunnel.state === 'error'
+    const broken = state.problems.length > 0 || (wasSetUp() && now !== 'done' && now !== 'connect') || (state.whatsapp.linked && !state.whatsapp.online) || state.tunnel.state === 'error'
     status.className = 'dot ' + (broken ? 'broken' : now === 'done' || now === 'connect' ? 'ok' : '')
     status.textContent = broken ? 'Needs attention' : now === 'done' || now === 'connect' ? 'Running' : 'Setup not finished'
     draw()
