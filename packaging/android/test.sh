@@ -37,7 +37,7 @@ api password '{"new":"only for this test"}' >/dev/null
 wait_for 45 '[ "$(state "s[\"tunnel\"][\"login_url\"][:27]")" = "https://login.tailscale.com" ]' "Tailscale is reached and offers a sign-in"
 on_top() { adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$1"; }
 in_page() { # runs JavaScript in the app's window
-  adb forward tcp:9222 "localabstract:webview_devtools_remote_$(adb shell pidof $app)" >/dev/null
+  adb forward tcp:9222 "localabstract:webview_devtools_remote_$(adb shell pidof $app:window)" >/dev/null
   node --experimental-websocket -e '
     fetch("http://127.0.0.1:9222/json").then(r => r.json()).then(pages => {
       const ws = new WebSocket(pages[0].webSocketDebuggerUrl)
@@ -45,7 +45,12 @@ in_page() { # runs JavaScript in the app's window
       ws.onmessage = m => { const failed = JSON.parse(m.data).result?.exceptionDetails; if (failed) console.error(failed); process.exit(failed ? 1 : 0) }
     })' "$1"
 }
-wait_for 5 "in_page 'document.querySelector(\"#step a.button\").click()'" "the sign-in button can be pressed"
+server=$(adb shell pgrep libwhatsmcp | tr '\n' ' ')
+adb shell "run-as $app sh -c 'kill -9 \$(pidof $app:window)'"; sleep 2
+[ -n "$server" ] && [ "$(adb shell pgrep libwhatsmcp | tr '\n' ' ')" = "$server" ] && echo "ok: the server keeps running when Android ends the window" || { echo "FAILED: the server ended with the window"; exit 1; }
+adb shell am start -W -n $app/.MainActivity >/dev/null
+# Google Play services restarts now and then on a new phone and closes the window with it.
+wait_for 15 "in_page 'document.querySelector(\"#step a.button\").click()' || { adb shell am start -W -n $app/.MainActivity >/dev/null; false; }" "the sign-in button can be pressed"
 wait_for 10 'on_top chrome' "the Tailscale sign-in opens in the browser"
 sleep 5; shot 2-sign-in
 # Nobody can sign in here, so the window is told that it happened.

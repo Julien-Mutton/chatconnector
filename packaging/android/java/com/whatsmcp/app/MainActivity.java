@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
                 loading.setVisibility(View.GONE);
             }
 
-            /** Android ends the page's process when memory is short. Unhandled, that would end the server too. */
+            /** Android ends the page's process when memory is short. Unhandled, that would close the window. */
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 Log.e("whatsMCP", "page ended, crashed: " + detail.didCrash());

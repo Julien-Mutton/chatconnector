@@ -14,7 +14,8 @@
     <application android:label="whatsMCP" android:icon="@drawable/icon" android:allowBackup="false"
         android:extractNativeLibs="true" android:networkSecurityConfig="@xml/network"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+        <!-- A process of its own: Android ends the one with the web view whenever Google Play services restarts. -->
+        <activity android:name=".MainActivity" android:process=":window" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
