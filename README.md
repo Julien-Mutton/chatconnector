@@ -20,10 +20,11 @@
 |---|---|---|
 | Windows | [ChatConnector-windows.exe](https://github.com/Julien-Mutton/chatconnector/releases/latest/download/ChatConnector-windows.exe) | Double-click. If Windows warns, choose **More info > Run anyway** |
 | Mac | [ChatConnector-macos.zip](https://github.com/Julien-Mutton/chatconnector/releases/latest/download/ChatConnector-macos.zip) | Unzip, move to Applications, open. If the Mac refuses, go to **System Settings > Privacy & Security** and choose **Open Anyway** |
-| Linux | [ChatConnector-linux-amd64](https://github.com/Julien-Mutton/chatconnector/releases/latest/download/ChatConnector-linux-amd64) or [arm64](https://github.com/Julien-Mutton/chatconnector/releases/latest/download/ChatConnector-linux-arm64) | `chmod +x ChatConnector-linux-amd64 && ./ChatConnector-linux-amd64` |
+| Ubuntu, Debian | [ChatConnector-ubuntu.deb](https://github.com/Julien-Mutton/chatconnector/releases/latest/download/ChatConnector-ubuntu.deb) (Intel and AMD) | Open the file and choose **Install**, or run `sudo apt install ./ChatConnector-ubuntu.deb`. Then open ChatConnector from your apps |
+| Other Linux | [ChatConnector-linux-amd64](https://github.com/Julien-Mutton/chatconnector/releases/latest/download/ChatConnector-linux-amd64) or [arm64](https://github.com/Julien-Mutton/chatconnector/releases/latest/download/ChatConnector-linux-arm64) | `chmod +x ChatConnector-linux-amd64 && ./ChatConnector-linux-amd64` |
 | Android 8 or newer | [ChatConnector-android.apk](https://github.com/Julien-Mutton/chatconnector/releases/latest/download/ChatConnector-android.apk) | Open the file and allow your browser to install apps. Allow the notification and unrestricted battery use, or Android stops the server |
 
-The warnings appear because the app is not signed with a paid developer certificate. On Windows and Linux, keep the file in a folder of your own, not a system folder, so it can update itself.
+The warnings appear because the app is not signed with a paid developer certificate. On Windows and Linux, keep the file in a folder of your own, not a system folder, so it can update itself. The Ubuntu package takes care of that: it runs a copy in `~/.local/share/ChatConnector`. Before you remove the package, switch off **Start with the computer** and turn ChatConnector off in **Settings**.
 
 **Coming from whatsMCP?** ChatConnector is its new name. On a computer, update inside the app: your messages, address, logins and connected AI apps stay. On Android it is a separate app, so install it, set it up, and remove the old one.
 
@@ -33,7 +34,7 @@ The app is in English and Brazilian Portuguese. It follows your device, and you 
 
 The app takes you through the setup one step at a time, on computers and phones alike:
 
-1. **Choose a password.** You use it to connect AI apps and approve messages.
+1. **Create a password.** Make up a new one just for ChatConnector. You use it to connect AI apps and approve messages.
 2. **Get a public address.** Sign in to Tailscale, which gives you a free one that stays the same.
 3. **Link WhatsApp.** On a computer you scan a QR code. On Android you get a code to type in WhatsApp, and a button that opens it. Each can also use the other way.
 4. **Keep it running.** Let it start with the computer, or run in the background on Android, so your AI apps can always reach it.

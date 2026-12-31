@@ -4,7 +4,7 @@ import { en, pt } from './text.mjs'
 
 const here = new URL('.', import.meta.url).pathname, out = process.argv[2]
 const site = 'https://julien-mutton.github.io/chatconnector/', repo = 'https://github.com/Julien-Mutton/chatconnector', files = repo + '/releases/latest/download/'
-const downloads = { windows: 'ChatConnector-windows.exe', mac: 'ChatConnector-macos.zip', android: 'ChatConnector-android.apk', linux: 'ChatConnector-linux-amd64' }
+const downloads = { windows: 'ChatConnector-windows.exe', mac: 'ChatConnector-macos.zip', android: 'ChatConnector-android.apk', ubuntu: 'ChatConnector-ubuntu.deb', linux: 'ChatConnector-linux-amd64' }
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const each = (list, f) => list.map(f).join('\n')
 
