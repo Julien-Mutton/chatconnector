@@ -1,39 +1,71 @@
 # whatsMCP
 
-An app that connects your own WhatsApp to Claude, ChatGPT and other AI apps. They can read, search and summarize your chats and prepare messages. **Nothing is sent until you approve it**, unless you switch that off.
+**Use your own WhatsApp from Claude, ChatGPT and other AI apps.** They can read, search and summarize your chats and prepare messages. Nothing is sent until you approve it, unless you switch that off. Everything runs on your own computer or phone, with no cloud service of ours behind it.
 
-Everything runs on your computer. There is no cloud service behind it.
+[**Website**](https://julien-mutton.github.io/whatsMCP/) · [**Site em português**](https://julien-mutton.github.io/whatsMCP/pt-br/) · [**Download**](#install) · [**Risks**](#know-this-first)
+
+![The whatsMCP window: WhatsApp, the computer, the public address and the AI apps are connected, and one message waits for approval](site/img/home-en.webp)
+
+*Names and numbers in the pictures are made up.*
+
+## Know this first
+
+- **It is not an official WhatsApp connection.** It links like WhatsApp Web, using [whatsmeow](https://github.com/tulir/whatsmeow). WhatsApp's terms do not allow that, and it can ban the number.
+- **What an AI app reads goes to its provider**, like anything else you type there.
+- **The device that runs whatsMCP has to be on.** AI apps cannot reach your messages while it is off or asleep.
 
 ## Install
 
-Download the file for your system from [the latest release](https://github.com/Julien-Mutton/whatsMCP/releases/latest) and put it in a folder of your own, not a system folder, so it can update itself.
-
-| System | File | First start |
+| System | Download | First start |
 |---|---|---|
-| Windows | `whatsMCP-windows.exe` | Double-click. If Windows warns, choose **More info > Run anyway** |
-| Mac | `whatsMCP-macos.zip` | Unzip, move to Applications, open. If the Mac refuses, go to **System Settings > Privacy & Security** and choose **Open Anyway** |
-| Linux | `whatsMCP-linux-amd64` (or `-arm64`) | `chmod +x whatsMCP-linux-amd64 && ./whatsMCP-linux-amd64` |
-| Android 8 or newer | `whatsMCP-android.apk` | Open the file and allow your browser to install apps. Allow the notification and unrestricted battery use, or Android stops the server |
+| Windows | [whatsMCP-windows.exe](https://github.com/Julien-Mutton/whatsMCP/releases/latest/download/whatsMCP-windows.exe) | Double-click. If Windows warns, choose **More info > Run anyway** |
+| Mac | [whatsMCP-macos.zip](https://github.com/Julien-Mutton/whatsMCP/releases/latest/download/whatsMCP-macos.zip) | Unzip, move to Applications, open. If the Mac refuses, go to **System Settings > Privacy & Security** and choose **Open Anyway** |
+| Linux | [whatsMCP-linux-amd64](https://github.com/Julien-Mutton/whatsMCP/releases/latest/download/whatsMCP-linux-amd64) or [arm64](https://github.com/Julien-Mutton/whatsMCP/releases/latest/download/whatsMCP-linux-arm64) | `chmod +x whatsMCP-linux-amd64 && ./whatsMCP-linux-amd64` |
+| Android 8 or newer | [whatsMCP-android.apk](https://github.com/Julien-Mutton/whatsMCP/releases/latest/download/whatsMCP-android.apk) | Open the file and allow your browser to install apps. Allow the notification and unrestricted battery use, or Android stops the server |
 
-The warnings appear because the app is not signed with a paid developer certificate.
+The warnings appear because the app is not signed with a paid developer certificate. On Windows and Linux, keep the file in a folder of your own, not a system folder, so it can update itself.
 
-The app opens a window and walks you through four steps: choose a password, sign in to Tailscale for a free permanent address, scan a QR code with WhatsApp, and connect your AI app with an illustrated guide. In **Settings** you can make it start with the computer, change the password, update, restart, and set up alerts on your phone. **Log** shows what went wrong.
+## Set up
 
-If you do not want Tailscale, choose **Use ngrok instead** during the setup or in **Settings**. It needs a free ngrok account. ngrok decrypts the traffic on its servers, Tailscale does not. Its free plan allows 20,000 requests and 1 GB a month. Changing the service changes the address, so AI apps have to be connected again.
+The app opens a window and takes you through four steps:
 
-When WhatsApp disconnects for more than two minutes, gets unlinked, or the address stops working, a notification appears on the computer or phone that runs whatsMCP. The home screen then offers **Reconnect now** and **Link again**.
+1. **Choose a password.** You use it to connect AI apps and approve messages.
+2. **Get a public address.** Sign in to Tailscale, which gives you a free one that stays the same.
+3. **Link WhatsApp** with a QR code, or with a typed code if WhatsApp is on the same phone.
+4. **Connect your AI app** with an illustrated guide.
 
-On Android the server runs on the phone itself. That works best on a spare phone that stays on the charger: some makers stop background apps anyway. If WhatsApp is on the same phone, link it with a typed code instead of the QR code. Updates are downloaded and installed by hand.
+| App | What it needs |
+|---|---|
+| Claude, Claude Code | Works on every Claude plan |
+| ChatGPT | A plan that allows custom MCP servers |
+| Gemini | Gemini CLI. The normal Gemini app has no documented way to add a server |
+| Others | A remote MCP server with OAuth |
 
-On a server without a screen, start it with `--background`. Then run it again with `--link` and open the printed address through `ssh -L 47321:127.0.0.1:47321 you@server`.
+### Tailscale or ngrok
 
-## What to know
+If you do not want Tailscale, choose **Use ngrok instead** during the setup or in **Settings**. Changing the service changes the address, so AI apps have to be connected again and passkeys added again.
 
-- **It is not an official WhatsApp connection.** It links like WhatsApp Web, using [whatsmeow](https://github.com/tulir/whatsmeow). WhatsApp's terms do not allow that, and it can ban the number.
-- **The computer has to be on.** AI apps cannot reach your messages while it is off or asleep.
-- **What an AI app reads goes to its provider**, like anything else you type there.
+| | Tailscale (main) | ngrok |
+|---|---|---|
+| Who can decrypt the traffic | Only your device | Your device and ngrok's servers |
+| Limits of the free plan | Non-commercial use | 20,000 requests and 1 GB a month |
+| In a browser | Opens directly | Shows ngrok's warning page first |
+
+### On Android
+
+The server runs on the phone itself. That works best on a spare phone that stays on the charger: some makers stop background apps anyway. Updates are downloaded and installed by hand.
+
+### On a server without a screen
+
+Start it with `--background`. Then run it again with `--link` and open the printed address through `ssh -L 47321:127.0.0.1:47321 you@server`.
+
+## When something breaks
+
+A notification appears on the device that runs whatsMCP when WhatsApp disconnects for more than two minutes, gets unlinked, or the address stops working. The home screen then offers **Reconnect now** and **Link again**. **Log** shows what went wrong. In **Settings** you can restart, update, change the password, start whatsMCP with the computer, and set up alerts on another phone.
 
 ## How sending is protected
+
+<img src="site/img/approve-en.webp" width="360" align="right" alt="The approval page: the recipient, the exact text, and the buttons Approve and send, and Reject">
 
 Anyone can write you a message that tries to give orders to your AI, so the AI is not trusted to send:
 
@@ -54,3 +86,7 @@ Messages, the WhatsApp session and the settings are in `%AppData%\whatsMCP` (Win
 ## Develop
 
 Go only: `go test ./...` and `go build`. The window is plain HTML, CSS and JavaScript in `ui/`. The Android app in `packaging/android` wraps the same program; GitHub builds it and tests it on a virtual phone. Push a tag such as `v1.2.0` to publish a version.
+
+The website is in `site/`: the words are in `text.mjs`, and `node site/build.mjs dist` builds it. A push to `main` publishes it.
+
+whatsMCP is an independent project. It is not affiliated with or endorsed by WhatsApp, Meta, Anthropic, OpenAI or Google.

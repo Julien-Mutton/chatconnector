@@ -1,0 +1,94 @@
+@font-face { font-family: Bricolage; src: url(font/bricolage.woff2) format("woff2"); font-weight: 500 800; font-display: swap }
+:root { --pine: #073a25; --green: #0e7a45; --bright: #3ddc84; --mint: #e6f4ec; --ink: #10231a; --soft: #4a5c52; --rule: #c9ddd1 }
+* { box-sizing: border-box }
+html { scroll-behavior: smooth; scroll-padding-top: 1rem }
+body { margin: 0; color: var(--ink); background: #fff; font: 1.06rem/1.6 system-ui, "Segoe UI", sans-serif }
+.wide { width: min(72rem, 100% - 2.5rem); margin-inline: auto }
+h1, h2, h3, .brand, dt, summary { font-family: Bricolage, system-ui, sans-serif; line-height: 1.15; text-wrap: balance }
+h1 { font-size: clamp(2.5rem, 5.6vw, 4.3rem); font-weight: 800; letter-spacing: -.025em; margin: 0 0 1.3rem }
+h2 { font-size: clamp(1.9rem, 3.6vw, 2.8rem); font-weight: 750; letter-spacing: -.015em; margin: 0 0 1.1rem; max-width: 22ch }
+h3 { font-size: 1.3rem; font-weight: 700; margin: 0 0 .4rem }
+p { max-width: 62ch; margin: 0 0 1rem }
+a { color: var(--green); text-underline-offset: .2em }
+img { display: block; max-width: 100%; height: auto }
+:focus-visible { outline: 3px solid var(--bright); outline-offset: 3px; border-radius: .3rem }
+main > section { padding-block: clamp(4rem, 9vw, 7rem) }
+.tint { background: var(--mint) }
+.skip { position: absolute; left: -99rem }
+.skip:focus { left: 1rem; top: 1rem; z-index: 2; padding: .6rem 1rem; background: #fff }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: .5rem 1.4rem; border-radius: 1.5rem; background: var(--green); color: #fff; font-weight: 650; text-decoration: none; white-space: nowrap }
+.button:hover { background: var(--pine) }
+
+.top { background: var(--pine); color: #e9f8ef; overflow: hidden }
+.top a:not(.button) { color: inherit }
+header { display: flex; align-items: center; gap: 2rem; padding-block: 1.2rem }
+.brand { display: flex; align-items: center; gap: .6rem; font-size: 1.3rem; font-weight: 700; text-decoration: none }
+nav { display: flex; gap: 1.6rem; margin-inline: auto }
+nav a, .language { text-decoration: none; padding: .5rem 0 }
+nav a:hover, .language:hover { text-decoration: underline }
+.hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 4rem; align-items: center; padding-block: clamp(2.5rem, 6vw, 5rem) clamp(4rem, 8vw, 6.5rem) }
+.lead { font-size: 1.25rem; line-height: 1.5; max-width: 34ch; margin-bottom: 2rem }
+.top .big { min-height: 3.6rem; padding-inline: 2rem; border-radius: 1.8rem; font-size: 1.12rem; background: var(--bright); color: #04210f }
+.top .big:hover { background: #fff }
+.small { margin: 1.4rem 0 0; font-size: .95rem; color: #b9dcc8 }
+
+/* The app's sign: a line that passes through a ring. Here the ring is the owner. */
+.demo { position: relative; display: grid; gap: .9rem; font-size: 1rem; line-height: 1.45 }
+.demo p { margin: 0 }
+.demo > p, .draft, .sent { padding: .9rem 1.1rem; border-radius: 1.1rem }
+.you { justify-self: end; max-width: 85%; background: #14553a }
+.ai { max-width: 92%; background: #fff; color: var(--ink) }
+.gate { display: flex; align-items: center; gap: .8rem; padding-left: 1.6rem; color: var(--bright); font-weight: 650 }
+.gate::before { content: ""; width: 1.7rem; height: 1.7rem; border: .42rem solid var(--bright); border-radius: 50% }
+.demo::before { content: ""; position: absolute; left: 2.25rem; top: 5rem; bottom: 3rem; width: .4rem; background: #1d6b49; z-index: 0 }
+.demo > * { position: relative; z-index: 1 }
+.gate::before { background: var(--pine) }
+.draft { background: #fff; color: var(--ink); display: grid; gap: .6rem }
+.draft i { justify-self: start; font-style: normal; font-weight: 650; background: var(--green); color: #fff; padding: .5rem 1.1rem; border-radius: 1.3rem }
+.sent { margin-top: .6rem; background: #cdf3d9; color: var(--ink) }
+.sent small { display: block; margin-top: .4rem; color: #2c5a42 }
+
+.asks, .risks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4rem; margin: 2.2rem 0 0 }
+.asks > div, .risks > div { padding: 1.4rem 0; border-top: 1px solid var(--rule) }
+dt { font-size: 1.35rem; font-weight: 650; margin-bottom: .4rem }
+dd { margin: 0; color: var(--soft); max-width: 48ch }
+.window { margin: 4rem 0 0 }
+.window img, .phone, .card { border: 1px solid var(--rule); box-shadow: 0 1.5rem 3.5rem -1.5rem rgb(7 58 37 / .35) }
+.window img { border-radius: 1rem; width: 100% }
+figcaption { margin-top: 1.1rem; font-size: .95rem; color: var(--soft) }
+.split { display: grid; grid-template-columns: 1.15fr 1fr; gap: 4rem; align-items: center }
+.split ul { padding-left: 1.2rem; margin: 1.4rem 0 0 }
+.split li { margin-bottom: .6rem; max-width: 56ch }
+.card { border-radius: 1.6rem; overflow: hidden }
+
+.steps { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2rem; padding: 0; margin: 2.6rem 0 0 }
+.steps li { counter-increment: step; display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: .4rem }
+.steps h3::before { content: counter(step) ". " }
+.steps p { color: var(--soft); font-size: 1rem }
+.phone { border-radius: 1.8rem; overflow: hidden; border: .4rem solid var(--ink); align-self: start }
+
+.systems { list-style: none; padding: 0; margin: 2.2rem 0 1.6rem }
+.systems li { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 1.4rem 0; border-top: 1px solid var(--rule) }
+.systems p { margin: 0; color: var(--soft) }
+details { border-top: 1px solid var(--rule); max-width: 52rem }
+summary { cursor: pointer; padding: 1.2rem 0; font-size: 1.25rem; font-weight: 650 }
+details p { color: var(--soft) }
+#risks { padding-bottom: 0 }
+footer { background: var(--pine); color: #b9dcc8; padding-block: 3rem }
+footer a { color: #fff; margin-right: 1.6rem }
+
+@media (max-width: 62rem) {
+  .hero, .split { grid-template-columns: 1fr; gap: 3rem }
+  .steps { grid-template-columns: 1fr 1fr }
+  nav { display: none }
+  .language { margin-left: auto }
+}
+@media (max-width: 40rem) {
+  .asks, .risks { grid-template-columns: 1fr }
+  .steps { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -1.25rem; padding: 0 1.25rem 2rem }
+  .steps li { flex: 0 0 78%; display: block; scroll-snap-align: center }
+  .steps p { min-height: 8rem }
+  .systems li { flex-direction: column; align-items: stretch; gap: 1rem }
+  .button { width: 100% }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
