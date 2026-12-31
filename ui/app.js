@@ -326,7 +326,7 @@ function addressStep() {
     login: [backTo({ service: 'choose' }), screen('Sign in to Tailscale', 'It opens in your browser. A free account is enough.', returns(),
       h('div.actions', t.login_url ? link('Sign in to Tailscale', t.login_url, '.button.primary') : h('p.muted', { role: 'status' }, 'Preparing the sign-in page…')))],
     enable: screen('Allow the address', 'You are signed in. Now allow the public address once. Tailscale calls it Funnel.', t.error && h('p.error', t.error), returns(),
-      h('div.actions', t.enable_url && link('Allow the address', t.enable_url, '.button.primary'))),
+      h('div.actions', t.enable_url && link('Allow the address', t.enable_url, '.button.primary'), more('Choose another service', { service: 'choose' }))),
     error: screen('The address does not work', 'ChatConnector keeps trying by itself.', h('p.error', t.error),
       h('div.actions', button('Restart ChatConnector', 'restart', {}, 'Restarting…', '.primary'),
         t.provider === 'ngrok' && does('Enter another key', () => ownerOnly(() => show({ service: 'ngrok', token: true }))),
