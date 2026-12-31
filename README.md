@@ -1,6 +1,6 @@
-# ChatConnector
+# ChatConnector: WhatsApp MCP server for Claude, ChatGPT and Gemini
 
-**Use your own WhatsApp from Claude, ChatGPT, Gemini and other AI apps.** They can read, search and summarize your chats and prepare messages. Nothing is sent until you approve it, unless you switch that off. Everything runs on your own computer or phone, with no cloud service of ours behind it.
+**Use your own WhatsApp from Claude, ChatGPT, Gemini and other AI apps.** ChatConnector is a free WhatsApp MCP server that you install as an app. Your AI apps can read, search and summarize your chats and prepare messages. Nothing is sent until you approve it, unless you switch that off. Everything runs on your own computer or phone, with no cloud service of ours behind it.
 
 [**Website**](https://julien-mutton.github.io/chatconnector/) · [**Site em português**](https://julien-mutton.github.io/chatconnector/pt-br/) · [**Download**](#install) · [**Risks**](#know-this-first)
 
@@ -37,7 +37,7 @@ The app takes you through the setup one step at a time, on computers and phones 
 2. **Get a public address.** Sign in to Tailscale, which gives you a free one that stays the same.
 3. **Link WhatsApp.** On a computer you scan a QR code. On Android you get a code to type in WhatsApp, and a button that opens it. Each can also use the other way.
 4. **Keep it running.** Let it start with the computer, or run in the background on Android, so your AI apps can always reach it.
-5. **Connect your AI app** with an illustrated guide.
+5. **Connect your AI app** with an illustrated guide. The website has them too, for [Claude](https://julien-mutton.github.io/chatconnector/connect-whatsapp-to-claude/), [ChatGPT](https://julien-mutton.github.io/chatconnector/connect-whatsapp-to-chatgpt/) and [Gemini](https://julien-mutton.github.io/chatconnector/connect-whatsapp-to-gemini/).
 
 | App | What it needs |
 |---|---|
