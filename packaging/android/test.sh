@@ -65,7 +65,8 @@ in_page 'androidApp.whatsApps()'
 in_page 'if (androidApp.mayRun() !== true) throw "mayRun"'; echo "ok: the page can ask Android about WhatsApp and the battery"
 
 adb shell am start -W -a android.intent.action.VIEW -d chatconnector://password >/dev/null
-sleep 6; shot 3-password
+wait_for 10 "on_top MainActivity && in_page 'if (!document.querySelector(\"dialog[open] input[type=password]\")) throw 0'" "the link for a forgotten password opens the app there"
+shot 3-password
 
 adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 2
 for page in connect settings settings/about; do in_page "document.querySelector('dialog')?.close(); location.hash = '$page'"; sleep 2; shot "tab-${page#*/}"; done
