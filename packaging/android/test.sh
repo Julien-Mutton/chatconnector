@@ -64,8 +64,8 @@ sleep 3; shot 2-address
 in_page 'androidApp.whatsApps()'
 in_page 'if (androidApp.mayRun() !== true) throw "mayRun"'; echo "ok: the page can ask Android about WhatsApp and the battery"
 
-adb shell am start -W -a android.intent.action.VIEW -d chatconnector://password >/dev/null
-wait_for 10 "on_top MainActivity && in_page 'if (!document.querySelector(\"dialog[open] input[type=password]\")) throw 0'" "the link for a forgotten password opens the app there"
+# Reopened each time, because Google Play services can close the window here as well.
+wait_for 5 "adb shell am start -W -a android.intent.action.VIEW -d chatconnector://password >/dev/null; sleep 6; on_top MainActivity && in_page 'if (!document.querySelector(\"dialog[open] input[type=password]\")) throw 0'" "the link for a forgotten password opens the app there"
 shot 3-password
 
 adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 2
