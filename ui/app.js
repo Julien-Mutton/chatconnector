@@ -571,8 +571,7 @@ const sections = {
       state.mobile && opens('Log', 'For finding a problem', 'log', '#log'),
       item('Report a problem', 'So that it can be fixed', does('Report', askReport)),
       item('License', 'Free software under the GNU GPL 3, without warranty', link('Licenses', 'licenses.txt', '.button'), link('Source code', 'https://github.com/Julien-Mutton/chatconnector', '.button')),
-      item('Restart', 'Takes a few seconds', button('Restart', 'restart', {}, 'Restarting…')),
-      item('Quit', 'Turns ChatConnector off', does('Quit', () => ask('Quit ChatConnector?', 'Your AI apps lose access until you open it again.', 'Quit', 'quit', 'ChatConnector is off'), '.danger'))]
+      item('Restart', 'Takes a few seconds', button('Restart', 'restart', {}, 'Restarting…'))]
   }],
 }
 
@@ -581,7 +580,9 @@ const backLink = href => h('a.back', icon('back'), { href, 'aria-label': 'Back' 
 function settings() {
   const native = 'androidApp' in window, open = sections[location.hash.split('/')[1]]
   if (native && open) return [backLink('#settings'), h('h1', open[0]), h('section.card', open[3]())]
-  return [h('h1', 'Settings'), native ? h('section.card', Object.entries(sections).map(([id, [name, pic, now]]) => opens(name, now(), pic, '#settings/' + id)))
+  const power = h('section.card', item('ChatConnector is on', 'It keeps running in the background until you turn it off',
+    does('Turn off', () => ask('Turn off ChatConnector?', 'Your AI apps lose access until you open it again.', 'Turn off', 'quit', 'ChatConnector is off'), '.danger')))
+  return [h('h1', 'Settings'), power, native ? h('section.card', Object.entries(sections).map(([id, [name, pic, now]]) => opens(name, now(), pic, '#settings/' + id)))
     : Object.values(sections).map(([name, , , lines]) => [h('p.group-title', name), h('section.card', lines())])]
 }
 
