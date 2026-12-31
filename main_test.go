@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/descope/virtualwebauthn"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -14,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +44,8 @@ type fakeWhatsapp struct {
 	offline  bool
 	sendErr  error
 	sent     []string
+	account  string
+	codes    []string
 }
 
 func (f *fakeWhatsapp) Paired() bool { return !f.unlinked }
@@ -76,14 +80,16 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	a := &app{set: set, store: s, health: newHealth(func() string { return "" }), wa: wa, blocked: &blockedCallbacks{}}
+	a.gate = &gate{set: set, account: func() string { return wa.account }, send: func(_ context.Context, text string) error { wa.codes = append(wa.codes, text); return nil }}
 	// TLS, because the session cookie is Secure.
 	server := httptest.NewUnstartedServer(nil)
 	server.StartTLS()
 	t.Cleanup(server.Close)
-	a.publicURL = server.URL
+	a.publicURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1) // passkeys need a host name
 	server.Config.Handler = a.routes()
 
 	browser := server.Client()
+	browser.Transport.(*http.Transport).TLSClientConfig.ServerName = "example.com" // the name in the test certificate
 	browser.Jar, _ = cookiejar.New(nil)
 	browser.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	f := &fixture{a, t, wa, browser}
@@ -305,7 +311,7 @@ func TestToolsReadAndNeverSend(t *testing.T) {
 		t.Error("query syntax leaked: " + text)
 	}
 	f.health.set("disk", "disk is low")
-	if text, _ := f.call(s, "get_messages", map[string]any{"chat": friend}); !strings.Contains(text, "disk is low") || !strings.Contains(text, untrusted) {
+	if text, _ := f.call(s, "get_messages", map[string]any{"chats": []string{"ana"}}); !strings.Contains(text, "disk is low") || !strings.Contains(text, untrusted) {
 		t.Error(text)
 	}
 	if text, isErr := f.call(s, "draft_message", map[string]any{"chat": friend, "text": "olá"}); isErr || !strings.Contains(text, f.publicURL+"/approve/") {
@@ -568,8 +574,10 @@ func TestSettingsSurviveRestartWithoutThePassword(t *testing.T) {
 	if s.passwordOK("") {
 		t.Error("no password was set, yet an empty one works")
 	}
-	if err := s.setPassword("short"); err == nil {
-		t.Error("short password accepted")
+	for _, weak := range []string{"short", "aaaaaaaaaaaaaaaa", "123456789012", "31/12/2026 2027"} {
+		if err := s.setPassword(weak); err == nil {
+			t.Errorf("%q accepted", weak)
+		}
 	}
 	if err := s.setPassword(testPassword); err != nil {
 		t.Fatal(err)
@@ -585,7 +593,7 @@ func TestSettingsSurviveRestartWithoutThePassword(t *testing.T) {
 // windowFixture serves the app window the way the real one is served.
 func windowFixture(t *testing.T) (*service, func(method, path string, change func(*http.Request)) *http.Response) {
 	f := newFixture(t)
-	s := &service{key: "secret", set: f.set, store: f.store, health: f.health, blocked: f.blocked, exit: make(chan int, 1)}
+	s := &service{key: "secret", set: f.set, store: f.store, health: f.health, blocked: f.blocked, gate: f.gate, exit: make(chan int, 1)}
 	handler := s.adminRoutes()
 	return s, func(method, path string, change func(*http.Request)) *http.Response {
 		r := httptest.NewRequest(method, "http://"+adminAddr+path, strings.NewReader(`{"new":"a new long password"}`))
@@ -618,6 +626,13 @@ func TestWindowAccess(t *testing.T) {
 	if status("POST", "/api/password", nil) != 403 || !s.set.passwordOK(testPassword) {
 		t.Error("the password changed without access to the window")
 	}
+	if status("POST", "/api/password", withCookie) != 422 || !s.set.passwordOK(testPassword) {
+		t.Error("the password changed without a confirmation")
+	}
+	if status("POST", "/api/remove-passkey", withCookie) != 422 {
+		t.Error("a passkey can be removed without a confirmation")
+	}
+	s.gate.setConfirmed(time.Now())
 	if status("POST", "/api/password", withCookie) != 200 || !s.set.passwordOK("a new long password") || s.set.passwordOK(testPassword) {
 		t.Error("a forgotten password cannot be replaced")
 	}
@@ -634,6 +649,10 @@ func TestWindowAccess(t *testing.T) {
 	if s.set.get().AutoSend || status("POST", "/api/approval", nil) != 403 {
 		t.Error("approval is off by default or can be changed without the window")
 	}
+	if status("POST", "/api/approval", setApproval("false")) != 422 || s.set.get().AutoSend {
+		t.Error("approval was turned off without a confirmation")
+	}
+	s.gate.setConfirmed(time.Now())
 	if status("POST", "/api/approval", setApproval("false")) != 200 || !s.set.get().AutoSend {
 		t.Error("approval cannot be turned off")
 	}
@@ -661,6 +680,141 @@ func TestWindowKeySurvivesRestart(t *testing.T) {
 	}
 	if second, err := loadKey(dir); err != nil || second != first {
 		t.Error("an open window loses access after a restart", err)
+	}
+}
+
+func TestConfirmWithCode(t *testing.T) {
+	f := newFixture(t)
+	g := f.gate
+	f.wa.account = "351911@s.whatsapp.net"
+	if err := g.sendCode(t.Context()); err == nil {
+		t.Error("a code went to a number that is not known as the owner's")
+	}
+	if err := g.rememberOwner(false); err != nil {
+		t.Fatal(err)
+	}
+	f.wa.account = "666@s.whatsapp.net" // somebody links their own phone
+	if g.rememberOwner(false); g.sendCode(t.Context()) == nil {
+		t.Fatal("a code went to a stranger's phone")
+	}
+	f.wa.account = "351911@s.whatsapp.net"
+	code := func() string {
+		t.Helper()
+		if err := g.sendCode(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		return regexp.MustCompile(`\d{8}`).FindString(f.wa.codes[len(f.wa.codes)-1])
+	}
+	if first := code(); g.confirmCode(first) != nil || !g.isConfirmed() || g.confirmCode(first) == nil {
+		t.Error("the code does not work exactly once")
+	}
+	g.setConfirmed(time.Time{})
+	second := code()
+	for range codeTries {
+		g.confirmCode("x")
+	}
+	if g.confirmCode(second) == nil || g.isConfirmed() {
+		t.Error("codes can be guessed without limit")
+	}
+	code()
+	if g.sendCode(t.Context()) == nil {
+		t.Error("no limit on codes")
+	}
+	if messages, _ := f.store.messages(t.Context(), "", "code", 0, 10, 0); len(messages) != 0 {
+		t.Error("an AI app can read the code")
+	}
+}
+
+func TestPasskeys(t *testing.T) {
+	f := newFixture(t)
+	u, _ := url.Parse(f.publicURL)
+	site := virtualwebauthn.RelyingParty{Name: "whatsMCP", ID: u.Hostname(), Origin: f.publicURL}
+	device, key := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+
+	if resp, _ := f.post("/passkeys/begin", url.Values{"password": {"wrong"}}); resp.StatusCode != 403 {
+		t.Fatal("anybody can add a passkey")
+	}
+	_, body := f.post("/passkeys/begin", url.Values{"password": {testPassword}})
+	made, err := virtualwebauthn.ParseAttestationOptions(body)
+	if err != nil {
+		t.Fatal(err, body)
+	}
+	answer := virtualwebauthn.CreateAttestationResponse(site, device, key, *made)
+	if resp, body := f.post("/passkeys/finish", url.Values{"name": {"Phone"}, "passkey": {answer}}); resp.StatusCode != 200 {
+		t.Fatal(body)
+	}
+	if resp, _ := f.post("/passkeys/finish", url.Values{"passkey": {answer}}); resp.StatusCode == 200 || len(f.set.get().Passkeys) != 1 {
+		t.Error("a registration works twice")
+	}
+	device.Options.UserHandle = f.set.get().PasskeyUser
+	device.AddCredential(key)
+
+	sign := func(with virtualwebauthn.RelyingParty) string {
+		t.Helper()
+		_, body := f.post("/passkey/login", nil)
+		options, err := virtualwebauthn.ParseAssertionOptions(body)
+		if err != nil {
+			t.Fatal(err, body)
+		}
+		return virtualwebauthn.CreateAssertionResponse(with, device, key, *options)
+	}
+	form := authorizeForm(claudeURL)
+	form.Del("password")
+	for name, answer := range map[string]string{"nothing": "", "garbage": "{}", "a passkey used on a fake site": sign(virtualwebauthn.RelyingParty{ID: site.ID, Origin: "https://evil.example"})} {
+		form.Set("passkey", answer)
+		if resp, _ := f.post("/authorize", form); resp.StatusCode != 401 {
+			t.Errorf("%s logs in", name)
+		}
+	}
+	form.Set("passkey", sign(site))
+	if resp, body := f.post("/authorize", form); resp.StatusCode != 302 {
+		t.Fatal("a passkey does not connect an app: " + body)
+	}
+	if resp, _ := f.post("/authorize", form); resp.StatusCode != 401 {
+		t.Error("a passkey answer works twice")
+	}
+	if resp, _ := f.post("/login", url.Values{"passkey": {sign(site)}}); resp.StatusCode != 303 {
+		t.Error("a passkey does not log in")
+	}
+
+	link := "/confirm/" + f.gate.newLink()
+	if resp, _ := f.post("/confirm/wrong", url.Values{"passkey": {sign(site)}}); resp.StatusCode != 404 || f.gate.isConfirmed() {
+		t.Error("a wrong link confirms")
+	}
+	if resp, _ := f.post(link, url.Values{"passkey": {"{}"}}); resp.StatusCode != 401 || f.gate.isConfirmed() {
+		t.Error("a confirmation works without the passkey")
+	}
+	if resp, _ := f.post(link, url.Values{"passkey": {sign(site)}}); resp.StatusCode != 200 || !f.gate.isConfirmed() {
+		t.Error("a passkey does not confirm")
+	}
+
+	if err := f.set.update(func(c *config) { c.Passkeys = nil }); err != nil {
+		t.Fatal(err)
+	}
+	if resp, _ := f.post("/login", url.Values{"passkey": {sign(site)}}); resp.StatusCode != 401 {
+		t.Error("a removed passkey still logs in")
+	}
+}
+
+func TestChatsByName(t *testing.T) {
+	f := newFixture(t)
+	names := map[string]string{friend: "Ana", stranger: "Ana Silva"}
+	find := func(name string, strict bool) string {
+		ids, err := f.findChats(t.Context(), names, []string{name}, strict)
+		if err != nil {
+			return ""
+		}
+		return ids[0]
+	}
+	if find("ana", false) != friend || find("silva", false) != stranger || find("nobody", false) != "" || find("an", false) != "" {
+		t.Error("wrong chat")
+	}
+	if find("Ana", true) != "" || find("silva", true) != "" {
+		t.Error("a recipient was guessed")
+	}
+	number, _, _ := strings.Cut(friend, "@")
+	if find("Ana Silva", true) != stranger || find("+"+number, true) != friend || find(friend, true) != friend {
+		t.Error("a clear recipient was refused")
 	}
 }
 

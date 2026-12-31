@@ -54,14 +54,9 @@ CREATE TABLE IF NOT EXISTS tokens (
 type messageStore struct{ db *sql.DB }
 
 type message struct {
-	Chat   string `json:"chat"`
-	ID     string `json:"-"`
-	Sender string `json:"sender"`
-	Name   string `json:"sender_name,omitempty"`
-	FromMe bool   `json:"from_me"`
-	Time   string `json:"time"`
-	Text   string `json:"text"`
-	ts     int64
+	Chat, ID, Sender, Name, Text string
+	FromMe                       bool
+	ts                           int64
 }
 
 func openDB(dir, file string) (*sql.DB, error) {
@@ -123,14 +118,19 @@ func (s *messageStore) count(ctx context.Context) (messages, chats int, err erro
 }
 
 type chat struct {
-	Chat     string `json:"chat"`
-	Name     string `json:"name,omitempty"`
-	LastTime string `json:"last_message_time"`
-	CanSend  bool   `json:"can_draft"`
+	Chat    string `json:"chat"`
+	Name    string `json:"name,omitempty"`
+	Time    string `json:"last_time"`
+	FromMe  bool   `json:"last_from_me"`
+	Preview string `json:"last_text"`
+	CanSend bool   `json:"can_draft"`
 }
 
 func (s *messageStore) chats(ctx context.Context) ([]chat, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT chat, max(ts), max(from_me) FROM messages GROUP BY chat ORDER BY 2 DESC`)
+	rows, err := s.db.QueryContext(ctx, `SELECT m.chat, m.ts, m.from_me, substr(m.text, 1, 100), g.written
+		FROM (SELECT chat, max(from_me) AS written FROM messages GROUP BY chat) g
+		JOIN messages m ON m.n = (SELECT n FROM messages WHERE chat = g.chat ORDER BY ts DESC, n DESC LIMIT 1)
+		ORDER BY m.ts DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -139,10 +139,10 @@ func (s *messageStore) chats(ctx context.Context) ([]chat, error) {
 	for rows.Next() {
 		var c chat
 		var ts int64
-		if err := rows.Scan(&c.Chat, &ts, &c.CanSend); err != nil {
+		if err := rows.Scan(&c.Chat, &ts, &c.FromMe, &c.Preview, &c.CanSend); err != nil {
 			return nil, err
 		}
-		c.LastTime = formatTime(ts)
+		c.Time = formatTime(ts)
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -183,7 +183,6 @@ func (s *messageStore) messages(ctx context.Context, chat, query string, since i
 		if err := rows.Scan(&m.Chat, &m.Sender, &m.Name, &m.FromMe, &m.ts, &m.Text); err != nil {
 			return nil, err
 		}
-		m.Time = formatTime(m.ts)
 		out = append(out, m)
 	}
 	return out, rows.Err()

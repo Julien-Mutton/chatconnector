@@ -24,6 +24,25 @@ code { overflow-wrap: anywhere }
 {{define "password"}}{{with .Error}}<p role="alert" class="warn">{{.}}</p>{{end}}
 <label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label>{{end}}
 
+{{define "use-passkey"}}<input type="hidden" name="passkey">
+<button type="button" id="passkey-button">Use a passkey</button>
+<p id="passkey-error" role="alert" class="warn" hidden></p>
+<script src="/passkey.js" type="module"></script>{{end}}
+
+{{define "passkeys"}}{{template "head"}}
+<p>A passkey lets you log in with your fingerprint, face or device PIN. It is made for this device and only works on this address.</p>
+<form>
+<label>Your whatsMCP password<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+<button type="button" id="passkey-button" class="primary" data-does="create">Create a passkey</button>
+<p id="passkey-error" role="alert" class="warn" hidden></p>
+</form>
+<script src="/passkey.js" type="module"></script>{{end}}
+
+{{define "confirm"}}{{template "head"}}{{with .Error}}<p role="alert" class="warn">{{.}}</p>{{end}}
+<p>Your whatsMCP app asks you to confirm a change of its security settings.</p>
+<p class="warn">Continue only if you started this yourself, just now, in the app.</p>
+<form method="post" action="/confirm/{{.Link}}">{{template "use-passkey"}}</form>{{end}}
+
 {{define "forgot-help"}}<details>
 <summary>Forgot password?</summary>
 <p><strong>On the device where whatsMCP runs:</strong><br><a class="button" href="http://127.0.0.1:47321/forgot" target="_blank" rel="noreferrer">Set a new password</a></p>
@@ -32,7 +51,7 @@ code { overflow-wrap: anywhere }
 </details>{{end}}
 
 {{define "forgot"}}{{template "head"}}
-<p>You can set a new password in the whatsMCP app. You do not need the old one.</p>
+<p>You can set a new password in the whatsMCP app. If you forgot the old one, it can send a code to your WhatsApp.</p>
 {{if eq . "android"}}<a class="button" href="whatsmcp://password">Open whatsMCP</a>
 {{else}}<form method="post" action="/forgot"><button class="primary">Open whatsMCP</button></form>{{end}}{{end}}
 
@@ -47,6 +66,7 @@ code { overflow-wrap: anywhere }
 <input type="hidden" name="next" value="{{.Next}}">
 {{template "password" .}}
 <button class="primary">Log in</button>
+{{if .Passkeys}}{{template "use-passkey"}}{{end}}
 </form>
 {{template "forgot-help"}}{{end}}
 
@@ -63,6 +83,7 @@ code { overflow-wrap: anywhere }
 <input type="hidden" name="resource" value="{{.Resource}}">
 {{template "password" .}}
 <button class="primary">Allow</button>
+{{if .Passkeys}}{{template "use-passkey"}}{{end}}
 </form>
 {{template "forgot-help"}}{{end}}
 

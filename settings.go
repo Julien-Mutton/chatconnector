@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -26,11 +27,14 @@ const (
 
 // config is what settings.json holds. The password itself is never stored.
 type config struct {
-	Salt         string   `json:"salt"`
-	PasswordHash string   `json:"password_hash"`
-	NtfyURL      string   `json:"ntfy_url"`
-	Callbacks    []string `json:"allowed_callbacks"`
-	AutoSend     bool     `json:"send_without_approval"`
+	Salt         string    `json:"salt"`
+	PasswordHash string    `json:"password_hash"`
+	NtfyURL      string    `json:"ntfy_url"`
+	Callbacks    []string  `json:"allowed_callbacks"`
+	AutoSend     bool      `json:"send_without_approval"`
+	Owner        string    `json:"owner"` // the WhatsApp number that may receive codes
+	PasskeyUser  []byte    `json:"passkey_user"`
+	Passkeys     []passkey `json:"passkeys"`
 }
 
 type settings struct {
@@ -58,7 +62,7 @@ func (s *settings) get() config {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c := s.cfg
-	c.Callbacks = slices.Clone(c.Callbacks)
+	c.Callbacks, c.Passkeys = slices.Clone(c.Callbacks), slices.Clone(c.Passkeys)
 	return c
 }
 
@@ -67,7 +71,7 @@ func (s *settings) update(change func(*config)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := s.cfg
-	next.Callbacks = slices.Clone(next.Callbacks)
+	next.Callbacks, next.Passkeys = slices.Clone(next.Callbacks), slices.Clone(next.Passkeys)
 	change(&next)
 	body, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
@@ -105,6 +109,13 @@ func (s *settings) passwordOK(given string) bool {
 func (s *settings) setPassword(password string) error {
 	if utf8.RuneCountInString(password) < minPassword {
 		return fmt.Errorf("The password needs at least %d characters.", minPassword)
+	}
+	different := map[rune]bool{}
+	for _, r := range password {
+		different[r] = true
+	}
+	if len(different) < 6 || strings.Trim(password, "0123456789 -./") == "" {
+		return errors.New("This password is too easy to guess. Mix words, or let whatsMCP create one.")
 	}
 	salt := rand.Text()
 	hash, err := hashPassword(password, salt)

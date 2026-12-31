@@ -201,7 +201,7 @@ func (a *app) register(w http.ResponseWriter, r *http.Request) {
 type authorizeRequest struct {
 	Client, Redirect, Challenge, State, Resource string
 	Host, Error                                  string
-	AutoSend                                     bool
+	AutoSend, Passkeys                           bool
 }
 
 func (a *app) parseAuthorize(r *http.Request) (authorizeRequest, error) {
@@ -212,6 +212,7 @@ func (a *app) parseAuthorize(r *http.Request) (authorizeRequest, error) {
 		State:     r.FormValue("state"),
 		Resource:  r.FormValue("resource"),
 		AutoSend:  a.set.get().AutoSend,
+		Passkeys:  a.hasPasskeys(),
 	}
 	switch {
 	case !a.callbackAllowed(q.Redirect):
@@ -251,8 +252,8 @@ func (a *app) authorize(w http.ResponseWriter, r *http.Request) {
 		render(w, http.StatusBadRequest, "message", err.Error())
 		return
 	}
-	if !a.set.passwordOK(r.PostFormValue("password")) {
-		q.Error = "Wrong password."
+	if err := a.isOwner(r); err != nil {
+		q.Error = err.Error()
 		render(w, http.StatusUnauthorized, "authorize", q)
 		return
 	}

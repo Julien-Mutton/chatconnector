@@ -6,14 +6,21 @@ import (
 	_ "embed"
 	"errors"
 	"html/template"
+	"io"
 	"log/slog"
 	"maps"
 	"net/http"
+	"net/url"
 	"regexp"
+
+	"github.com/go-webauthn/webauthn/webauthn"
 )
 
 //go:embed pages.html
 var pagesHTML string
+
+//go:embed passkey.js
+var passkeyJS string
 
 var (
 	pages    = template.Must(template.New("").Parse(pagesHTML))
@@ -30,6 +37,8 @@ type app struct {
 	health    *health
 	wa        messenger
 	blocked   *blockedCallbacks
+	gate      *gate
+	site      *webauthn.WebAuthn
 }
 
 // messenger is the part of WhatsApp the public site needs; tests replace it.
@@ -54,6 +63,13 @@ func chatNames(ctx context.Context, wa messenger, store *messageStore) (map[stri
 }
 
 func (a *app) routes() http.Handler {
+	u, err := url.Parse(a.publicURL)
+	if err == nil {
+		a.site, err = webauthn.New(&webauthn.Config{RPID: u.Hostname(), RPDisplayName: "whatsMCP", RPOrigins: []string{a.publicURL}})
+	}
+	if err != nil {
+		slog.Error("passkeys are off", "err", err)
+	}
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", a.mcpHandler())
 	a.oauthRoutes(mux)
@@ -64,7 +80,7 @@ func (a *app) routes() http.Handler {
 func render(w http.ResponseWriter, status int, page string, data any) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
 	h.Set("Referrer-Policy", "same-origin")
 	h.Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
@@ -80,14 +96,91 @@ func serverError(w http.ResponseWriter, err error) {
 
 func (a *app) webRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
-		render(w, http.StatusOK, "login", map[string]string{"Next": r.FormValue("next")})
+		render(w, http.StatusOK, "login", map[string]any{"Next": r.FormValue("next"), "Passkeys": a.hasPasskeys()})
 	})
 	mux.HandleFunc("POST /login", a.login)
 	mux.HandleFunc("GET /{$}", a.loggedIn(func(w http.ResponseWriter, _ *http.Request) {
 		render(w, http.StatusOK, "message", "whatsMCP is running. Messages waiting for approval open from the link your AI app shows, or from the app window.")
 	}))
+	a.passkeyRoutes(mux)
 	mux.HandleFunc("GET /approve/{id}", a.loggedIn(a.approvePage))
 	mux.HandleFunc("POST /approve/{id}", a.loggedIn(a.approve))
+}
+
+func (a *app) hasPasskeys() bool {
+	return a.site != nil && len(a.gate.owner(a.site.Config.RPID).keys) > 0
+}
+
+// isOwner checks the passkey or the password of a posted form.
+func (a *app) isOwner(r *http.Request) error {
+	if answer := r.PostFormValue("passkey"); answer != "" && a.site != nil {
+		return a.gate.passkeyOK(a.site, answer)
+	}
+	if !a.set.passwordOK(r.PostFormValue("password")) {
+		return errors.New("Wrong password.")
+	}
+	return nil
+}
+
+func (a *app) passkeyRoutes(mux *http.ServeMux) {
+	if a.site == nil {
+		return
+	}
+	answer := func(w http.ResponseWriter, out any, err error) {
+		if err != nil {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, out)
+	}
+	mux.HandleFunc("GET /passkey.js", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript")
+		io.WriteString(w, passkeyJS)
+	})
+	mux.HandleFunc("POST /passkey/login", func(w http.ResponseWriter, _ *http.Request) {
+		options, err := a.gate.beginLogin(a.site)
+		answer(w, options, err)
+	})
+	mux.HandleFunc("GET /passkeys", func(w http.ResponseWriter, _ *http.Request) { render(w, http.StatusOK, "passkeys", nil) })
+	mux.HandleFunc("POST /passkeys/begin", func(w http.ResponseWriter, r *http.Request) {
+		if !a.set.passwordOK(r.PostFormValue("password")) {
+			answer(w, nil, errors.New("Wrong password."))
+			return
+		}
+		options, err := a.gate.beginPasskey(a.site)
+		answer(w, options, err)
+	})
+	mux.HandleFunc("POST /passkeys/finish", func(w http.ResponseWriter, r *http.Request) {
+		name := []rune(r.PostFormValue("name"))
+		err := a.gate.finishPasskey(a.site, string(name[:min(len(name), 40)]), r.PostFormValue("passkey"))
+		if err == nil {
+			go a.health.notify("A passkey was added to whatsMCP")
+		}
+		answer(w, map[string]bool{"ok": true}, err)
+	})
+	mux.HandleFunc("GET /confirm/{link}", func(w http.ResponseWriter, r *http.Request) {
+		if !a.gate.useLink(r.PathValue("link"), false) {
+			render(w, http.StatusNotFound, "message", "This link expired. Start again in the whatsMCP app.")
+			return
+		}
+		render(w, http.StatusOK, "confirm", map[string]string{"Link": r.PathValue("link")})
+	})
+	mux.HandleFunc("POST /confirm/{link}", func(w http.ResponseWriter, r *http.Request) {
+		link := r.PathValue("link")
+		if !a.gate.useLink(link, false) {
+			render(w, http.StatusNotFound, "message", "This link expired. Start again in the whatsMCP app.")
+			return
+		}
+		if err := a.gate.passkeyOK(a.site, r.PostFormValue("passkey")); err != nil {
+			render(w, http.StatusUnauthorized, "confirm", map[string]string{"Link": link, "Error": err.Error()})
+			return
+		}
+		a.gate.useLink(link, true)
+		if err := a.gate.rememberOwner(true); err != nil {
+			slog.Error("owner not saved", "err", err)
+		}
+		render(w, http.StatusOK, "message", "Confirmed. Go back to the whatsMCP app.")
+	})
 }
 
 func (a *app) login(w http.ResponseWriter, r *http.Request) {
@@ -95,8 +188,8 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	if !nextPath.MatchString(next) {
 		next = "/"
 	}
-	if !a.set.passwordOK(r.PostFormValue("password")) {
-		render(w, http.StatusUnauthorized, "login", map[string]string{"Next": next, "Error": "Wrong password."})
+	if err := a.isOwner(r); err != nil {
+		render(w, http.StatusUnauthorized, "login", map[string]any{"Next": next, "Error": err.Error(), "Passkeys": a.hasPasskeys()})
 		return
 	}
 	token, err := a.issue(r.Context(), grant{kind: "session"}, sessionTTL)

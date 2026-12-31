@@ -150,10 +150,14 @@ func (s *service) adminRoutes() http.Handler {
 		"autostart": func(_ context.Context, in map[string]string) (any, error) {
 			return nil, setAutostart(in["on"] == "true", s.exe)
 		},
-		"approval": func(_ context.Context, in map[string]string) (any, error) {
-			return nil, s.set.update(func(c *config) { c.AutoSend = in["on"] == "false" })
+		"approval": s.approvalAction,
+		"confirm":  s.confirmAction,
+		"confirm-link": func(context.Context, map[string]string) (any, error) {
+			return s.tunnel.get().URL + "/confirm/" + s.gate.newLink(), nil
 		},
-		"alerts": func(_ context.Context, in map[string]string) (any, error) { return nil, s.set.setNtfy(in["url"]) },
+		"send-code":      func(ctx context.Context, _ map[string]string) (any, error) { return nil, s.gate.sendCode(ctx) },
+		"remove-passkey": s.confirmed(s.removePasskeyAction),
+		"alerts":         func(_ context.Context, in map[string]string) (any, error) { return nil, s.set.setNtfy(in["url"]) },
 		"disconnect-app": func(ctx context.Context, in map[string]string) (any, error) {
 			return nil, s.store.disconnectApp(ctx, in["client"])
 		},
@@ -227,17 +231,20 @@ func (s *service) stateAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg := s.set.get()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"version":  version,
-		"password": cfg.PasswordHash != "",
-		"mobile":   runtime.GOOS == "android",
-		"whatsapp": map[string]any{"linked": s.whatsapp.Paired(), "online": s.whatsapp.Online(), "messages": messages, "chats": chats, "error": s.whatsapp.LastError()},
-		"tunnel":   s.tunnel.get(),
-		"apps":     apps,
-		"drafts":   drafts,
-		"problems": s.health.list(),
-		"blocked":  s.blocked.list(),
-		"settings": map[string]any{"autostart": autostartEnabled(), "autostart_note": autostartNote, "alerts": cfg.NtfyURL, "approval": !cfg.AutoSend, "callbacks": cfg.Callbacks, "folder": s.dir},
-		"update":   s.updates.get(),
+		"version":   version,
+		"password":  cfg.PasswordHash != "",
+		"confirmed": s.gate.isConfirmed(),
+		"can_code":  s.gate.canSendCode(),
+		"passkeys":  passkeyList(cfg),
+		"mobile":    runtime.GOOS == "android",
+		"whatsapp":  map[string]any{"linked": s.whatsapp.Paired(), "online": s.whatsapp.Online(), "messages": messages, "chats": chats, "error": s.whatsapp.LastError()},
+		"tunnel":    s.tunnel.get(),
+		"apps":      apps,
+		"drafts":    drafts,
+		"problems":  s.health.list(),
+		"blocked":   s.blocked.list(),
+		"settings":  map[string]any{"autostart": autostartEnabled(), "autostart_note": autostartNote, "alerts": cfg.NtfyURL, "approval": !cfg.AutoSend, "callbacks": cfg.Callbacks, "folder": s.dir},
+		"update":    s.updates.get(),
 	})
 }
 
@@ -280,13 +287,64 @@ func (s *service) logAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"text": text})
 }
 
-// passwordAction does not ask for the old password: whoever can open the window can already
-// read the messages and the settings file on this computer. That makes it the way back in, too.
+// confirmed guards what would let somebody at an unlocked computer take over: they have to prove
+// that they are the owner first.
+func (s *service) confirmed(action func(context.Context, map[string]string) (any, error)) func(context.Context, map[string]string) (any, error) {
+	return func(ctx context.Context, in map[string]string) (any, error) {
+		if !s.gate.isConfirmed() {
+			return nil, errConfirm
+		}
+		return action(ctx, in)
+	}
+}
+
+func (s *service) approvalAction(ctx context.Context, in map[string]string) (any, error) {
+	off := in["on"] == "false"
+	if off && !s.gate.isConfirmed() {
+		return nil, errConfirm
+	}
+	return nil, s.set.update(func(c *config) { c.AutoSend = off })
+}
+
+func (s *service) confirmAction(_ context.Context, in map[string]string) (any, error) {
+	if in["code"] != "" {
+		return nil, s.gate.confirmCode(in["code"])
+	}
+	return nil, s.gate.confirmPassword(in["password"])
+}
+
+func (s *service) removePasskeyAction(_ context.Context, in map[string]string) (any, error) {
+	return nil, s.set.update(func(c *config) {
+		c.Passkeys = slices.DeleteFunc(c.Passkeys, func(k passkey) bool { return passkeyID(k) == in["id"] })
+	})
+}
+
+func passkeyID(k passkey) string { return base64.RawURLEncoding.EncodeToString(k.Credential.ID) }
+
+type passkeyInfo struct {
+	ID    string    `json:"id"`
+	Name  string    `json:"name"`
+	Added time.Time `json:"added"`
+}
+
+func passkeyList(c config) []passkeyInfo {
+	list := []passkeyInfo{}
+	for _, k := range c.Passkeys {
+		list = append(list, passkeyInfo{passkeyID(k), k.Name, k.Added})
+	}
+	return list
+}
+
+// passwordAction needs a confirmation once there is a password.
 func (s *service) passwordAction(ctx context.Context, in map[string]string) (any, error) {
 	changed := s.set.get().PasswordHash != ""
+	if changed && !s.gate.isConfirmed() {
+		return nil, errConfirm
+	}
 	if err := s.set.setPassword(in["new"]); err != nil {
 		return nil, err
 	}
+	s.gate.setConfirmed(time.Time{})
 	if changed {
 		go s.health.notify("The password was changed in the whatsMCP app")
 	}

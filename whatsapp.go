@@ -155,6 +155,20 @@ func (w *whatsapp) Send(ctx context.Context, chat, text string) error {
 	return nil
 }
 
+// Account is the owner's own number, "" when not linked.
+func (w *whatsapp) Account() string {
+	if !w.Paired() {
+		return ""
+	}
+	return w.client.Store.ID.ToNonAD().String()
+}
+
+// SendSelf writes to the owner's own chat. It is not saved here, so no AI app can read it.
+func (w *whatsapp) SendSelf(ctx context.Context, text string) error {
+	_, err := w.client.SendMessage(ctx, w.client.Store.ID.ToNonAD(), &waE2E.Message{Conversation: proto.String(text)})
+	return err
+}
+
 // Unlink removes this app from the phone's list of linked devices. Saved messages stay.
 func (w *whatsapp) Unlink(ctx context.Context) error {
 	if !w.Paired() {

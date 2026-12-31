@@ -131,9 +131,47 @@ function dialog(title, build) {
   box.showModal()
 }
 
-const askPassword = () => dialog('Set a new password', (close, cancel) => [
-  h('p.muted', 'You do not need the old one. ', state.apps.length ? 'Your connected AI apps will ask for the new password.' : ''),
-  passwordForm('Save password', cancel, close)])
+// Runs next after the owner has proved who they are. The server checks that again.
+function confirmFirst(next) {
+  if (state.confirmed || !state.password) return next()
+  dialog('Confirm it is you', (close, cancel) => {
+    const done = () => { clearInterval(waiting); close(); next() }
+    const waiting = setInterval(() => { if (!error.isConnected) clearInterval(waiting); else if (state.confirmed) done() }, 500)
+    const error = h('p.error', { role: 'alert' })
+    const password = h('input', { id: 'cf-password', type: 'password', autocomplete: 'current-password', required: true })
+    const code = h('input', { id: 'cf-code', inputmode: 'numeric', autocomplete: 'one-time-code', required: true })
+    const check = field => async e => {
+      e.preventDefault()
+      const result = await act(e.submitter, 'confirm', field(), 'Confirmed')
+      if (result !== true) error.textContent = result
+    }
+    const codeForm = h('form', { hidden: true, onsubmit: check(() => ({ code: code.value })) },
+      h('label', 'Code from your WhatsApp chat with yourself', { for: 'cf-code' }), h('div.reveal', code, h('button.primary', 'Confirm')))
+    return [
+      error,
+      h('form', { onsubmit: check(() => ({ password: password.value })) },
+        h('label', 'Current password', { for: 'cf-password' }), h('div.reveal', password, h('button.primary', 'Confirm'))),
+      codeForm,
+      h('p.group-title', 'Forgot it?'),
+      h('div.row',
+        state.passkeys.length > 0 && state.tunnel.state === 'online' && does('Use a passkey', async () => {
+          try { open(await api('confirm-link', {}), '_blank') } catch (err) { error.textContent = err.message }
+        }),
+        state.can_code && does('Send a code to my WhatsApp', async e => {
+          const result = await act(e.target, 'send-code', {}, 'Code sent')
+          if (result !== true) { error.textContent = result; return }
+          error.textContent = ''
+          codeForm.hidden = false
+          code.focus()
+        })),
+      !state.can_code && h('p.muted', 'Link the WhatsApp number you set whatsMCP up with, and it can send you a code.'),
+      h('div.actions', cancel)]
+  })
+}
+
+const askPassword = () => confirmFirst(() => dialog('Set a new password', (close, cancel) => [
+  h('p.muted', 'Every AI app and browser is logged out and has to log in again with the new password.'),
+  passwordForm('Save password', cancel, close)]))
 
 const ask = (title, text, label, path, done, body = {}) => dialog(title, (close, cancel) => [h('p', text), h('div.actions', cancel,
   h('button.danger.primary', label, { type: 'button', onclick: async e => { if (await act(e.currentTarget, path, body, done) === true) close() } }))])
@@ -306,10 +344,13 @@ function settings() {
           return refresh()
         }
         e.target.checked = true // stays on until confirmed
-        ask('Send without asking you?', 'Your AI apps will send WhatsApp messages at once, in your name. A message someone sends you could trick the AI into sending something you did not want. Messages with a link or number copied from a different chat still wait for you.', 'Turn approval off', 'approval', 'Approval is off', { on: 'false' })
+        confirmFirst(() => ask('Send without asking you?', 'Your AI apps will send WhatsApp messages at once, in your name. A message someone sends you could trick the AI into sending something you did not want. Messages with a link or number copied from a different chat still wait for you.', 'Turn approval off', 'approval', 'Approval is off', { on: 'false' }))
       } }))),
     group('Access',
-      state.password ? item('Password', 'Forgot it? Just set a new one', does('Change password', askPassword)) : item('Password', 'Not set yet', h('a.button', 'Set it up', { href: '#home' })),
+      state.password ? item('Password', 'Changing it needs the old one, a passkey or a code from your WhatsApp', does('Change password', askPassword)) : item('Password', 'Not set yet', h('a.button', 'Set it up', { href: '#home' })),
+      item('Passkeys', state.passkeys.length ? 'Log in with fingerprint, face or device PIN' : 'Log in with your fingerprint, face or device PIN instead of the password', tunnel.url && link('Add a passkey', tunnel.url + '/passkeys', '.button')),
+      state.passkeys.map(k => item(k.name, 'Passkey added ' + new Date(k.added).toLocaleDateString(undefined, { dateStyle: 'long' }),
+        does('Remove', () => confirmFirst(() => ask('Remove this passkey?', 'That device can then only log in with the password.', 'Remove', 'remove-passkey', 'Removed', { id: k.id })), '.danger'))),
       item('Public address', url || 'Not set up yet', url && does('Copy', async () => { await navigator.clipboard.writeText(url); say('Address copied') })),
       tunnel.expires && item('Tailscale sign-in', 'Valid until ' + new Date(tunnel.expires).toLocaleDateString(undefined, { dateStyle: 'long' }) + '. You are warned two weeks before',
         tunnel.login_url ? link('Open sign-in page', tunnel.login_url, '.button.primary') : button('Renew', 'renew', {}, 'Preparing the sign-in page…')),
@@ -362,7 +403,7 @@ const page = () => pages[location.hash.slice(1)] ? location.hash.slice(1) : 'hom
 const depends = {
   home: () => [step(), state.whatsapp, state.tunnel, state.apps, state.problems, state.drafts, state.update, state.password, state.settings.approval],
   connect: () => [state.tunnel.url, state.apps, state.blocked, state.settings.approval],
-  settings: () => [state.settings, state.tunnel, state.update, state.whatsapp.linked, state.whatsapp.online, state.password],
+  settings: () => [state.settings, state.tunnel, state.update, state.whatsapp.linked, state.whatsapp.online, state.password, state.passkeys],
   log: () => [],
 }
 
@@ -406,4 +447,5 @@ if (location.hash === '#password' && state) { // opened from “Forgot password?
   location.hash = 'settings'
   askPassword()
 }
-setInterval(refresh, 2000)
+setInterval(() => { if (!document.hidden) refresh() }, 2000)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() })

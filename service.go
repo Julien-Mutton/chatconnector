@@ -22,6 +22,7 @@ type service struct {
 	blocked  *blockedCallbacks
 	tickets  tickets
 	exit     chan int
+	gate     *gate
 }
 
 func newService(ctx context.Context, dir string, log *logFile) (*service, error) {
@@ -40,6 +41,7 @@ func newService(ctx context.Context, dir string, log *logFile) (*service, error)
 	if s.whatsapp, err = newWhatsapp(ctx, dir, s.store, s.health, func() { s.stop(exitRestart) }); err != nil {
 		return nil, err
 	}
+	s.gate = &gate{set: s.set, send: s.whatsapp.SendSelf, account: s.whatsapp.Account}
 	if s.key, err = loadKey(dir); err != nil {
 		return nil, err
 	}
@@ -66,7 +68,7 @@ func (s *service) runTunnel(ctx context.Context) {
 		}
 	}
 	s.tunnel.run(ctx, s.dir, s.health, func(publicURL string) http.Handler {
-		return (&app{publicURL: publicURL, set: s.set, store: s.store, health: s.health, wa: s.whatsapp, blocked: s.blocked}).routes()
+		return (&app{publicURL: publicURL, set: s.set, store: s.store, health: s.health, wa: s.whatsapp, blocked: s.blocked, gate: s.gate}).routes()
 	})
 }
 
@@ -94,6 +96,10 @@ func (s *service) watch(ctx context.Context) {
 			s.stop(exitRestart)
 		case time.Since(lastOnline) > alertAfter:
 			s.health.set("whatsapp", "WhatsApp is disconnected; still retrying. "+s.whatsapp.LastError())
+		}
+
+		if err := s.gate.rememberOwner(false); err != nil {
+			slog.Error("owner not saved", "err", err)
 		}
 
 		// Only an address that was online once can break; before that it is still being set up.
