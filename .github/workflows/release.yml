@@ -5,7 +5,12 @@ on:
 permissions:
   contents: write
 jobs:
+  android:
+    uses: ./.github/workflows/android.yml
+    permissions: { contents: read }
+    secrets: inherit
   release:
+    needs: android
     runs-on: macos-latest # the only system that can assemble the Mac app; Go builds the others from here
     env: { CGO_ENABLED: "0" }
     steps:
@@ -45,5 +50,7 @@ jobs:
           pkill whatsMCP; sleep 3
           cp dist/whatsMCP-macos new && mv new whatsMCP.app/Contents/MacOS/whatsMCP
           works
+      - uses: actions/download-artifact@v4
+        with: { name: android-app, path: dist }
       - run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
         env: { GH_TOKEN: "${{ github.token }}" }

@@ -653,6 +653,17 @@ func TestWindowAccess(t *testing.T) {
 	}
 }
 
+func TestWindowKeySurvivesRestart(t *testing.T) {
+	dir := t.TempDir()
+	first, err := loadKey(dir)
+	if err != nil || first == "" {
+		t.Fatal(first, err)
+	}
+	if second, err := loadKey(dir); err != nil || second != first {
+		t.Error("an open window loses access after a restart", err)
+	}
+}
+
 func TestDisconnectApp(t *testing.T) {
 	f := newFixture(t)
 	_, access, _ := f.tokens(codeForm(f.code()))

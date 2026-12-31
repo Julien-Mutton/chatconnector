@@ -215,7 +215,7 @@ func (a *app) parseAuthorize(r *http.Request) (authorizeRequest, error) {
 	}
 	switch {
 	case !a.callbackAllowed(q.Redirect):
-		return q, errors.New("This app is not allowed yet. Open whatsMCP on your computer, allow it under Connect, and try again.")
+		return q, errors.New("This app is not allowed yet. Open the whatsMCP app, allow it under Connect, and try again.")
 	case q.Client == "" || r.FormValue("response_type") != "code":
 		return q, errors.New("The sign-in request is incomplete.")
 	case q.Challenge == "" || r.FormValue("code_challenge_method") != "S256":

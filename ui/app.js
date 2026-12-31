@@ -84,12 +84,14 @@ function icon(name) {
   return svg
 }
 
+const here = () => state.mobile ? 'phone' : 'computer'
+
 function line() {
   const { whatsapp: wa, tunnel, apps } = state
   const node = (pic, name, kind, text) => h('li' + (kind && '.' + kind), icon(pic), h('strong', name), h('span', text))
   return h('ol.line.card',
     node('phone', 'WhatsApp', wa.online ? 'ok' : wa.linked ? 'broken' : '', wa.online ? 'Connected' : wa.linked ? 'Reconnecting' : 'Not linked'),
-    node('computer', 'This computer', state.password ? 'ok' : '', state.password ? 'Running' : 'Needs a password'),
+    node(state.mobile ? 'phone' : 'computer', 'This ' + here(), state.password ? 'ok' : '', state.password ? 'Running' : 'Needs a password'),
     node('globe', 'Public address', tunnel.state === 'online' ? 'ok' : tunnel.state === 'error' ? 'broken' : '',
       { online: 'Online', error: 'Problem', login: 'Needs sign-in', enable: 'Needs your OK', starting: 'Starting…' }[tunnel.state] || 'Not set up'),
     node('chat', 'AI apps', apps.length ? 'ok' : '', apps.length ? `${apps.length} connected` : 'None yet'))
@@ -152,7 +154,7 @@ const setup = {
   address: () => {
     const t = state.tunnel
     const body = {
-      login: [h('p', 'Your AI apps need an address that reaches this computer. Tailscale provides one for free, and it stays the same after restarts. Sign in, or create an account, with Google, Microsoft, GitHub or Apple.'),
+      login: [h('p', 'Your AI apps need an address that reaches this ' + here() + '. Tailscale provides one for free, and it stays the same after restarts. Sign in, or create an account, with Google, Microsoft, GitHub or Apple.'),
         t.login_url ? link('Sign in to Tailscale', t.login_url, '.button.primary') : h('p.muted', 'Preparing the sign-in link…')],
       enable: [h('p', 'You are signed in. Tailscale asks you once to allow a public address (it calls this Funnel). Open the page, confirm, and come back here.'),
         t.error && h('p.error', t.error), t.enable_url && link('Allow the public address', t.enable_url, '.button.primary')],
@@ -178,7 +180,7 @@ const setup = {
       h('ol', h('li', 'Open WhatsApp on your phone.'), h('li', 'Tap ', h('strong', 'Linked devices'), ' (in the menu, or under Settings).'), h('li', 'Tap ', h('strong', 'Link a device'), ' and point the camera here.')),
       error,
       h('p.muted', 'This is not an official WhatsApp connection. WhatsApp does not allow it in its terms and could ban the number.'),
-      h('details', h('summary', 'I cannot scan'),
+      h('details', { open: state.mobile }, h('summary', state.mobile ? 'WhatsApp is on this same phone' : 'I cannot scan'),
         h('form', { onsubmit: e => { e.preventDefault(); act(e.submitter, 'pair', { phone: phone.value }, result => { code.textContent = result }) } },
           h('label', 'Your WhatsApp number, with country code', { for: 'phone' }), phone, h('p', h('button', 'Get a code to type'))),
         code, h('p.muted', 'On the phone choose “Link with phone number instead” and type the code. It lasts about two minutes.')))))
@@ -200,7 +202,7 @@ function home() {
   const now = step()
   return [
     h('h1', now === 'done' ? 'Your WhatsApp is connected' : 'Let’s set things up'),
-    h('p.muted', now === 'done' ? `${state.whatsapp.messages.toLocaleString()} messages from ${state.whatsapp.chats} chats, kept on this computer.` : 'Four steps. You only do this once.'),
+    h('p.muted', now === 'done' ? `${state.whatsapp.messages.toLocaleString()} messages from ${state.whatsapp.chats} chats, kept on this ${here()}.` : 'Four steps. You only do this once.'),
     line(),
     state.problems.map(p => h('p.notice.warn', p)),
     state.update.available && h('p.notice.warn', `Version ${state.update.latest} is ready. `, h('a', 'Update in Settings', { href: '#settings' })),
@@ -291,7 +293,7 @@ function settings() {
   return [
     h('h1', 'Settings'),
     group('General',
-      item('Start with the computer', s.autostart_note || 'So your AI apps can always reach it', h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': 'Start with the computer', checked: s.autostart, onchange: async e => {
+      item('Start with the ' + here(), s.autostart_note || 'So your AI apps can always reach it', h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': 'Start with the ' + here(), checked: s.autostart, onchange: async e => {
         const on = e.target.checked
         try { await api('autostart', { on: String(on) }); say(on ? 'whatsMCP will start by itself' : 'Turned off') } catch (err) { say(err.message) }
         refresh()
@@ -313,11 +315,11 @@ function settings() {
         tunnel.login_url ? link('Open sign-in page', tunnel.login_url, '.button.primary') : button('Renew', 'renew', {}, 'Preparing the sign-in page…')),
       (s.callbacks || []).map(uri => item('Extra app you allowed', uri, button('Remove', 'disallow-callback', { uri }, 'Removed', '.danger')))),
     group('WhatsApp',
-      whatsapp.linked ? item('Linked phone', whatsapp.online ? 'Connected' : 'Reconnecting', does('Unlink', () => ask('Unlink WhatsApp?', 'New messages stop arriving until you scan a new QR code. Saved messages stay on this computer.', 'Unlink', 'unlink', 'Unlinked. Restarting…'), '.danger'))
+      whatsapp.linked ? item('Linked phone', whatsapp.online ? 'Connected' : 'Reconnecting', does('Unlink', () => ask('Unlink WhatsApp?', 'New messages stop arriving until you scan a new QR code. Saved messages stay on this ' + here() + '.', 'Unlink', 'unlink', 'Unlinked. Restarting…'), '.danger'))
         : item('Linked phone', 'None', h('a.button', 'Link it', { href: '#home' }))),
     group('App',
       item('Version ' + state.version, update.error || (update.available ? `Version ${update.latest} is ready` : update.latest ? 'Up to date' : state.version === 'dev' ? 'Test build, without updates' : 'Not checked yet'),
-        state.version !== 'dev' && (update.available ? button('Update now', 'install-update', {}, 'Updated. Restarting…', '.primary') : button('Check for updates', 'check-update', {}, 'Checked'))),
+        state.version !== 'dev' && (update.available && state.mobile ? link('Download', update.download, '.button.primary') : update.available ? button('Update now', 'install-update', {}, 'Updated. Restarting…', '.primary') : button('Check for updates', 'check-update', {}, 'Checked'))),
       item('Restart', 'Takes a few seconds', button('Restart', 'restart', {}, 'Restarting…')),
       item('Quit', 'Closing the window keeps it running. Quitting turns it off', does('Quit', () => ask('Quit whatsMCP?', 'Your AI apps lose access until you open it again.', 'Quit', 'quit', 'whatsMCP is off'), '.danger'))),
   ]

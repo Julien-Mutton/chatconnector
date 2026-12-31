@@ -26,16 +26,19 @@ code { overflow-wrap: anywhere }
 
 {{define "forgot-help"}}<details>
 <summary>Forgot password?</summary>
-<p><strong>On the computer where whatsMCP runs:</strong><br><a class="button" href="http://127.0.0.1:47321/forgot" target="_blank" rel="noreferrer">Set a new password</a></p>
-<p><strong>On a phone or another computer:</strong><br>go to the computer where whatsMCP runs, open the app and choose Settings &rarr; Change password.</p>
+<p><strong>On the device where whatsMCP runs:</strong><br><a class="button" href="http://127.0.0.1:47321/forgot" target="_blank" rel="noreferrer">Set a new password</a></p>
+<p><strong>On any other device:</strong><br>go to the one where whatsMCP runs, open the app and choose Settings &rarr; Change password.</p>
 <p class="muted">Then come back here and use the new password.</p>
 </details>{{end}}
 
 {{define "forgot"}}{{template "head"}}
-{{if .}}<p>The whatsMCP window is opening. Set the new password there, then go back to the page that asked for it.</p>
-<p class="muted">No window? Open whatsMCP from your applications and choose Settings &rarr; Change password.</p>
-{{else}}<p>You can set a new password in the whatsMCP window. You do not need the old one.</p>
-<form method="post" action="/forgot"><button class="primary">Open whatsMCP</button></form>{{end}}{{end}}
+<p>You can set a new password in the whatsMCP app. You do not need the old one.</p>
+{{if eq . "android"}}<a class="button" href="whatsmcp://password">Open whatsMCP</a>
+{{else}}<form method="post" action="/forgot"><button class="primary">Open whatsMCP</button></form>{{end}}{{end}}
+
+{{define "forgot-opened"}}{{template "head"}}
+<p>The whatsMCP window is opening. Set the new password there, then go back to the page that asked for it.</p>
+<p class="muted">No window? Open whatsMCP from your applications and choose Settings &rarr; Change password.</p>{{end}}
 
 {{define "message"}}{{template "head"}}<p>{{.}}</p>{{end}}
 

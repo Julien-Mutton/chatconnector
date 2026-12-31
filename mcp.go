@@ -49,7 +49,7 @@ func (a *app) mcpHandler() http.Handler {
 func (a *app) reply(data any, notice string) (*mcp.CallToolResult, any, error) {
 	warnings := a.health.list()
 	if !a.wa.Paired() {
-		warnings = append(warnings, "WhatsApp is not linked, so nothing new arrives. The owner can link it in the whatsMCP window on their computer")
+		warnings = append(warnings, "WhatsApp is not linked, so nothing new arrives. The owner can link it in the whatsMCP app")
 	}
 	body, err := json.Marshal(struct {
 		Warnings []string `json:"warnings,omitempty"`

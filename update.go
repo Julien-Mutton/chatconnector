@@ -46,12 +46,19 @@ type updateState struct {
 	Latest    string `json:"latest"`
 	Available bool   `json:"available"`
 	Error     string `json:"error"`
+	Download  string `json:"download"`
 }
 
 func (u *updater) get() updateState {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return updateState{u.latest.Tag, newer(u.latest.Tag, version), u.err}
+	state := updateState{Latest: u.latest.Tag, Available: newer(u.latest.Tag, version), Error: u.err}
+	for _, asset := range u.latest.Assets {
+		if asset.Name == assetName() {
+			state.Download = asset.URL
+		}
+	}
+	return state
 }
 
 func newer(latest, current string) bool {
@@ -108,6 +115,8 @@ func assetName() string {
 		return "whatsMCP-windows.exe"
 	case "darwin":
 		return "whatsMCP-macos"
+	case "android":
+		return "whatsMCP-android.apk"
 	}
 	return "whatsMCP-linux-" + runtime.GOARCH
 }

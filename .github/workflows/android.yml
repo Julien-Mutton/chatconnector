@@ -1,0 +1,40 @@
+# Builds the Android app and tests it on a virtual phone. For a version tag it also makes the signed download.
+name: Android
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: packaging/android/build.sh dev test.apk amd64
+      - name: Start a virtual phone
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
+          image="system-images;android-34;google_apis;x86_64"
+          yes | sdkmanager --install emulator platform-tools "$image" >/dev/null
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_6
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >emulator.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - run: packaging/android/test.sh test.apk screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-screenshots, path: screenshots, if-no-files-found: ignore }
+      - name: Signed app
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          export KEYSTORE=$RUNNER_TEMP/key.p12
+          base64 -d <<<"$KEYSTORE_BASE64" >"$KEYSTORE"
+          packaging/android/build.sh "$GITHUB_REF_NAME" whatsMCP-android.apk arm64
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with: { name: android-app, path: whatsMCP-android.apk, if-no-files-found: error }

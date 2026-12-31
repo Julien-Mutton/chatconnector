@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -33,11 +34,18 @@ const (
 	ticketTTL   = 5 * time.Minute
 )
 
-// writeKey creates the secret that only programs of this user can read. The app
+// loadKey creates the secret that only programs of this user can read. The app
 // trades it for a one-time ticket, so the key never shows up in a browser's address.
-func writeKey(dir string) (string, error) {
+// It survives restarts, so that an open window does too.
+func loadKey(dir string) (string, error) {
+	path := filepath.Join(dir, keyFile)
+	if key, err := os.ReadFile(path); err == nil && len(key) > 0 {
+		return string(key), nil
+	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
 	key := rand.Text()
-	return key, os.WriteFile(filepath.Join(dir, keyFile), []byte(key), 0o600)
+	return key, os.WriteFile(path, []byte(key), 0o600)
 }
 
 func windowURL(dir string) (string, error) {
@@ -116,13 +124,13 @@ func (s *service) adminRoutes() http.Handler {
 	})
 	// The public login page links here. Anyone on this computer can reach it, so it hands out no
 	// access: it only makes the app open its own window on the owner's screen.
-	open.HandleFunc("GET /forgot", func(w http.ResponseWriter, _ *http.Request) { render(w, http.StatusOK, "forgot", false) })
+	open.HandleFunc("GET /forgot", func(w http.ResponseWriter, _ *http.Request) { render(w, http.StatusOK, "forgot", runtime.GOOS) })
 	open.HandleFunc("POST /forgot", func(w http.ResponseWriter, _ *http.Request) {
 		if err := openWindow("http://" + adminAddr + "/open?ticket=" + s.tickets.issue() + "#password"); err != nil {
 			serverError(w, err)
 			return
 		}
-		render(w, http.StatusOK, "forgot", true)
+		render(w, http.StatusOK, "forgot-opened", nil)
 	})
 
 	private := http.NewServeMux()
@@ -221,6 +229,7 @@ func (s *service) stateAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":  version,
 		"password": cfg.PasswordHash != "",
+		"mobile":   runtime.GOOS == "android",
 		"whatsapp": map[string]any{"linked": s.whatsapp.Paired(), "online": s.whatsapp.Online(), "messages": messages, "chats": chats, "error": s.whatsapp.LastError()},
 		"tunnel":   s.tunnel.get(),
 		"apps":     apps,
@@ -279,7 +288,7 @@ func (s *service) passwordAction(ctx context.Context, in map[string]string) (any
 		return nil, err
 	}
 	if changed {
-		go s.health.notify("The password was changed on the computer")
+		go s.health.notify("The password was changed in the whatsMCP app")
 	}
 	return nil, s.store.disconnectAll(ctx)
 }

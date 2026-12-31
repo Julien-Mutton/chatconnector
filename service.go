@@ -40,7 +40,7 @@ func newService(ctx context.Context, dir string, log *logFile) (*service, error)
 	if s.whatsapp, err = newWhatsapp(ctx, dir, s.store, s.health, func() { s.stop(exitRestart) }); err != nil {
 		return nil, err
 	}
-	if s.key, err = writeKey(dir); err != nil {
+	if s.key, err = loadKey(dir); err != nil {
 		return nil, err
 	}
 	if autostartEnabled() { // the program may have been moved since
@@ -101,7 +101,7 @@ func (s *service) watch(ctx context.Context) {
 			publicFails = 0
 			s.health.clear("public")
 		} else if publicFails++; publicFails >= maxPublicFails {
-			s.health.set("public", "This computer cannot open "+t.URL+". A new address can take about 15 minutes to work everywhere. "+t.Error)
+			s.health.set("public", "This device cannot open "+t.URL+". A new address can take about 15 minutes to work everywhere. "+t.Error)
 		}
 
 		if err := s.store.purge(); err != nil {
