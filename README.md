@@ -25,16 +25,19 @@
 
 The warnings appear because the app is not signed with a paid developer certificate. On Windows and Linux, keep the file in a folder of your own, not a system folder, so it can update itself.
 
+**Coming from whatsMCP?** ChatConnector is its new name. On a computer, update inside the app: your messages, address, logins and connected AI apps stay. On Android it is a separate app, so install it, set it up, and remove the old one.
+
 ## Set up
 
 The app is in English and Brazilian Portuguese. It follows your device, and you can change it under **Settings**, under **About**.
 
-The app opens a window and takes you through four steps:
+The app takes you through the setup one step at a time, on computers and phones alike:
 
 1. **Choose a password.** You use it to connect AI apps and approve messages.
 2. **Get a public address.** Sign in to Tailscale, which gives you a free one that stays the same.
-3. **Link WhatsApp** by scanning a QR code, or by typing a code in WhatsApp. On Android the code comes first, because a phone cannot scan its own screen.
-4. **Connect your AI app** with an illustrated guide.
+3. **Link WhatsApp.** On a computer you scan a QR code. On Android you get a code to type in WhatsApp, and a button that opens it. Each can also use the other way.
+4. **Keep it running.** Let it start with the computer, or run in the background on Android, so your AI apps can always reach it.
+5. **Connect your AI app** with an illustrated guide.
 
 | App | What it needs |
 |---|---|
@@ -63,7 +66,20 @@ Start it with `--background`. Then run it again with `--link` and open the print
 
 ## When something breaks
 
-ChatConnector reconnects by itself after a crash, a change of network or when the computer wakes up. The setup offers to start it with the computer, so AI apps connect again after a restart without a new login. A notification appears on the device that runs ChatConnector when WhatsApp disconnects for more than two minutes, gets unlinked, or the address stops working. The home screen then offers **Reconnect now** and **Link again**. **Log** shows what went wrong. In **Settings** you can restart, update, change the password, start ChatConnector with the computer, and set up alerts on another phone.
+Most of the time you do nothing:
+
+- **After a crash** it starts again by itself.
+- **After the computer slept** it reconnects to WhatsApp within seconds, and after a change of network in about a minute.
+- **After a restart of the computer** it starts by itself, if you allowed that in the setup.
+- **AI apps** do not have to log in again after any of these.
+
+If WhatsApp stays disconnected for more than two minutes, gets unlinked, or the address stops working, a notification appears on the device that runs ChatConnector. The home screen then offers **Reconnect now** and, for WhatsApp, **Link again**.
+
+**Log** shows what went wrong. On Android it is in **Settings**, under **About**. In **Settings** you can also restart, update, change the password and, on a computer, set up alerts on your phone.
+
+## Speed
+
+Looking something up takes a few hundredths of a second, even with 80,000 messages. Most of the waiting is the connection between the AI app and your device. ChatConnector keeps connections open for ten minutes, so they can be used again, and compresses long replies for apps that support it. An AI app can read several chats with one request.
 
 ## How sending is protected
 
@@ -84,11 +100,11 @@ Not covered: an AI that controls your browser or computer could press Approve wh
 
 ## Your data
 
-Messages, the WhatsApp session and the settings are in `%AppData%\ChatConnector` (Windows), `~/Library/Application Support/ChatConnector` (Mac) or `~/.config/ChatConnector` (Linux). On Android they are in the app's private storage and are deleted with the app. The folder gives full access to your WhatsApp. To move to another computer, quit the app, copy the folder, and never run both copies.
+Messages, the WhatsApp session and the settings are in `%AppData%\ChatConnector` (Windows), `~/Library/Application Support/ChatConnector` (Mac) or `~/.config/ChatConnector` (Linux). On Android they are in the app's private storage and are deleted with the app. If you used whatsMCP before, a computer keeps the old folder name, `whatsMCP`. The folder gives full access to your WhatsApp. To move to another computer, quit the app, copy the folder, and never run both copies.
 
 ## Develop
 
-Go only: `go test ./...` and `go build`. The window is plain HTML, CSS and JavaScript in `ui/`. The Android app in `packaging/android` wraps the same program; GitHub builds it and tests it on a virtual phone. Push a tag such as `v1.2.0` to publish a version.
+Go only: `go test ./...` and `go build`. The window is plain HTML, CSS and JavaScript in `ui/`. The Portuguese texts are in `ui/pt.json`. The Android app in `packaging/android` wraps the same program; GitHub builds it and tests it on a virtual phone. Push a tag such as `v1.2.0` to publish a version.
 
 The website is in `site/`: the words are in `text.mjs`, and `node site/build.mjs dist` builds it. A push to `main` publishes it.
 
