@@ -140,6 +140,16 @@ label.item { margin: 0; font-weight: 400; cursor: pointer }
 #toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: .7rem 1.2rem; border-radius: .7rem; z-index: 2 }
 #toast:empty { display: none }
 
+/* The first setup is one card in the middle of the window, without the menu. A guide is as narrow as its steps. */
+main:has(> .screen) { max-width: 30rem }
+:root.setup:not(.native) body { grid-template-columns: 1fr }
+:root.setup:not(.native) aside { display: none }
+:root.setup:not(.native) .page { display: grid; align-content: center; padding: 2rem 1rem }
+:root.setup:not(.native) main { width: min(34rem, 100vw - 2rem); max-width: none; padding: 2rem; background: var(--card); border: 1px solid var(--line); border-radius: 1.2rem }
+:root.setup:not(.native) :is(.progress, .screen) { max-width: none }
+:root.setup:not(.native) .actions { flex-direction: column; align-items: stretch }
+:root.setup:not(.native) .actions :is(button, .button) { min-height: 2.9rem }
+
 @media (max-width: 48rem) {
   body { grid-template-columns: 1fr; grid-template-rows: auto 1fr }
   aside { position: static; height: auto; gap: .5rem; padding: .7rem }

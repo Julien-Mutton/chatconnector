@@ -358,12 +358,17 @@ const appList = () => h('section.card', Object.entries(guides).filter(([, g]) =>
 
 const otherLanguage = (kind = '.quiet') => language === 'pt-BR' ? button('English', 'language', { language: 'en' }, '', kind) : button('Português', 'language', { language: 'pt' }, '', kind)
 
+const notNow = () => h('button.quiet', 'Not now', { type: 'button', onclick: () => { localStorage.later = 1; show({}) } })
+
 const setup = {
   password: () => screen('Choose a password', 'You need it to connect an AI app and to approve messages.', passwordForm('Continue', otherLanguage())),
   address: addressStep,
   whatsapp: whatsappStep,
-  allow: () => screen('Let it run in the background', 'Your AI apps can only reach your messages while ChatConnector is running. Android asks you to allow it.',
-    h('div.actions', does('Allow', () => window.androidApp.askToRun(), '.primary'), h('button.quiet', 'Not now', { type: 'button', onclick: () => { localStorage.later = 1; show({}) } }))),
+  allow: () => window.androidApp
+    ? screen('Let it run in the background', 'Your AI apps can only reach your messages while ChatConnector is running. Android asks you to allow it.',
+      h('div.actions', does('Allow', () => window.androidApp.askToRun(), '.primary'), notNow()))
+    : screen('Start with the computer', 'Your AI apps can only reach your messages while ChatConnector is running. It can start by itself, so they connect again after every restart.',
+      h('div.actions', button('Start by itself', 'autostart', { on: 'true' }, 'ChatConnector will start by itself', '.primary'), notNow())),
   connect: () => screen('Connect your AI app', 'Which one do you use?', appList()),
   done: () => h('section.card.pad', h('h2', 'Ask your AI app'),
     h('ul', h('li', '“List my latest WhatsApp chats”'), h('li', '“Summarize my chat with Ana since Monday”'), h('li', '“Draft a reply to Ana saying I will be there at ten”')),
@@ -379,13 +384,14 @@ function step() {
   if (state.tunnel.state !== 'online') return 'address'
   if (!state.whatsapp.linked) return 'whatsapp'
   if (state.apps.length) return 'done'
-  return window.androidApp?.mayRun?.() === false && !localStorage.later ? 'allow' : 'connect'
+  const mayRun = window.androidApp ? window.androidApp.mayRun() : state.settings.autostart
+  return mayRun || localStorage.later ? 'connect' : 'allow'
 }
 
-const firstSetup = () => !wasSetUp() && !['connect', 'done'].includes(step())
+const firstSetup = () => step() === 'allow' || !wasSetUp() && !['connect', 'done'].includes(step())
 
 function progress(now) {
-  const all = ['password', 'address', 'whatsapp', 'mayRun' in (window.androidApp || {}) && 'allow', 'connect'].filter(Boolean), at = all.indexOf(now)
+  const all = ['password', 'address', 'whatsapp', 'allow', 'connect'], at = all.indexOf(now)
   return h('div.progress', { role: 'img', 'aria-label': `Step ${at + 1} of ${all.length}` }, all.map((_, i) => h('i' + (i <= at ? '.on' : ''))))
 }
 
@@ -401,7 +407,9 @@ function home() {
   const repair = wasSetUp() && ['address', 'whatsapp'].includes(now)
   const problems = [
     offline && reconnectCard(),
-    state.problems.filter(p => !(offline && p.startsWith('WhatsApp is disconnected'))).map(p => h('p.notice.warn', p)),
+    state.problems.filter(p => !(offline && p.startsWith('WhatsApp is disconnected'))).map(p => p.startsWith('This device cannot open')
+      ? h('section.card.pad', h('h2', 'The address does not work'), h('p', p), h('div.row', button('Reconnect now', 'restart', {}, 'Restarting…', '.primary')))
+      : h('p.notice.warn', p)),
   ]
   const current = keptStep || h('div', { id: 'step' }, setup[now]())
   if (now !== 'done') return [!repair && progress(now), !firstSetup() && problems, repair && h('p.notice', 'Your messages and settings are safe. Only this step is missing.'),
@@ -601,7 +609,7 @@ const page = () => {
 
 // What each page depends on. It is redrawn only when that changes, so typing is never interrupted.
 const depends = {
-  home: () => [step(), firstSetup(), state.whatsapp, state.tunnel, state.apps, state.problems, state.drafts, state.update, state.password, state.settings.approval],
+  home: () => [step(), firstSetup(), state.whatsapp, state.tunnel, state.apps, state.problems, state.drafts, state.update, state.password, state.settings.approval, state.settings.autostart],
   connect: () => [state.tunnel.url, state.apps, state.blocked, state.settings.approval],
   settings: () => [state.settings, state.tunnel, state.update, state.whatsapp.linked, state.whatsapp.online, state.password, state.passkeys],
   log: () => [],

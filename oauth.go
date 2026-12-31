@@ -92,6 +92,14 @@ func (a *app) lookup(ctx context.Context, kind, token string) (grant, error) {
 		WHERE hash = ? AND kind = ? AND expires > ?`, a.hash(token), kind, time.Now().Unix()))
 }
 
+// renewal looks a refresh token up and ends it a minute later. If the connection broke before the
+// app got its new tokens, it can ask again, and the owner does not have to log in again.
+func (a *app) renewal(ctx context.Context, token string) (grant, error) {
+	now := time.Now().Unix()
+	return scanGrant(a.store.db.QueryRowContext(ctx, `UPDATE tokens SET expires = min(expires, ?) WHERE hash = ? AND kind = 'refresh' AND expires > ?
+		RETURNING kind, client, redirect, challenge, expires`, now+60, a.hash(token), now))
+}
+
 // consume looks a single-use token up and deletes it in one statement.
 func (a *app) consume(ctx context.Context, kind, token string) (grant, error) {
 	return scanGrant(a.store.db.QueryRowContext(ctx, `DELETE FROM tokens WHERE hash = ? AND kind = ? AND expires > ?
@@ -292,7 +300,7 @@ func (a *app) token(w http.ResponseWriter, r *http.Request) {
 			err = sql.ErrNoRows
 		}
 	case "refresh_token":
-		g, err = a.consume(r.Context(), "refresh", r.PostFormValue("refresh_token"))
+		g, err = a.renewal(r.Context(), r.PostFormValue("refresh_token"))
 	default:
 		oauthError(w, "unsupported_grant_type", "use authorization_code or refresh_token")
 		return

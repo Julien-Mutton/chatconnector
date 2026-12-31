@@ -244,8 +244,12 @@ func TestOAuthTokens(t *testing.T) {
 	if status, _, _ := f.tokens(renew); status != 200 {
 		t.Error("refresh failed")
 	}
-	if status, _, _ := f.tokens(renew); status != 400 {
-		t.Error("a refresh token worked twice")
+	if status, _, _ := f.tokens(renew); status != 200 {
+		t.Error("an app that lost the answer cannot ask again")
+	}
+	var left int64
+	if err := f.store.db.QueryRow(`SELECT expires - unixepoch() FROM tokens WHERE hash = ?`, f.hash(refresh)).Scan(&left); err != nil || left > 60 {
+		t.Error("a used refresh token stays valid for", left, "seconds", err)
 	}
 	if _, err := f.verifyAccess(t.Context(), refresh, nil); err == nil {
 		t.Error("a refresh token was accepted as an access token")
@@ -322,6 +326,23 @@ func TestToolsReadAndNeverSend(t *testing.T) {
 	}
 	if len(f.wa.sent) != 0 {
 		t.Fatal("a tool sent a message")
+	}
+}
+
+func TestLongRepliesAreCompressed(t *testing.T) {
+	f := newFixture(t)
+	_, access, _ := f.tokens(codeForm(f.code()))
+	req, _ := http.NewRequest("POST", f.publicURL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	for name, value := range map[string]string{"Authorization": "Bearer " + access, "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "Accept-Encoding": "gzip"} {
+		req.Header.Set(name, value)
+	}
+	res, err := f.browser.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 || res.Header.Get("Content-Encoding") != "gzip" {
+		t.Error(res.Status, res.Header)
 	}
 }
 

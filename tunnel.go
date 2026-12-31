@@ -157,12 +157,17 @@ func (t *tunnel) run(ctx context.Context, dir string, h *health, handler func(pu
 			continue
 		}
 		publicURL := "https://" + server.CertDomains()[0]
-		site := &http.Server{Handler: handler(publicURL), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
+		site := publicServer(handler(publicURL))
 		go func() { stopped <- site.Serve(listener) }()
 		serving = true
 		slog.Info("public address ready", "url", publicURL)
 		t.set(func(s *tunnelState) { s.State, s.URL, s.EnableURL, s.Error = "online", publicURL, "", "" })
 	}
+}
+
+// publicServer keeps unused connections open for a while: through the tunnel a new one costs an AI app about a second.
+func publicServer(site http.Handler) *http.Server {
+	return &http.Server{Handler: site, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 10 * time.Minute}
 }
 
 func pause(ctx context.Context, d time.Duration) {

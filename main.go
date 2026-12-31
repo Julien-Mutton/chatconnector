@@ -126,7 +126,9 @@ func supervise(dir string, background bool) error {
 			}
 		}
 		slog.Error("the server stopped unexpectedly and will be started again", "err", err, "ran", time.Since(started).Round(time.Second), "output", stderr.String())
-		pause(ctx, 5*time.Second)
+		if time.Since(started) < time.Minute { // it cannot start, so do not try all the time
+			pause(ctx, 5*time.Second)
+		}
 	}
 }
 
@@ -185,6 +187,7 @@ func serve(dir string) int {
 		}
 	}()
 	go s.watch(ctx)
+	go s.reconnectAfterSleep(ctx)
 	go s.runTunnel(ctx)
 
 	code := 0

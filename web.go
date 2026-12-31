@@ -14,6 +14,7 @@ import (
 	"regexp"
 
 	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/klauspost/compress/gzhttp"
 )
 
 //go:embed pages.html
@@ -71,7 +72,7 @@ func (a *app) routes() http.Handler {
 		slog.Error("passkeys are off", "err", err)
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", a.mcpHandler())
+	mux.Handle("/mcp", gzhttp.GzipHandler(a.mcpHandler()))
 	a.oauthRoutes(mux)
 	a.webRoutes(mux)
 	return http.MaxBytesHandler(http.NewCrossOriginProtection().Handler(mux), 1<<20)

@@ -63,7 +63,7 @@ Start it with `--background`. Then run it again with `--link` and open the print
 
 ## When something breaks
 
-A notification appears on the device that runs ChatConnector when WhatsApp disconnects for more than two minutes, gets unlinked, or the address stops working. The home screen then offers **Reconnect now** and **Link again**. **Log** shows what went wrong. In **Settings** you can restart, update, change the password, start ChatConnector with the computer, and set up alerts on another phone.
+ChatConnector reconnects by itself after a crash, a change of network or when the computer wakes up. The setup offers to start it with the computer, so AI apps connect again after a restart without a new login. A notification appears on the device that runs ChatConnector when WhatsApp disconnects for more than two minutes, gets unlinked, or the address stops working. The home screen then offers **Reconnect now** and **Link again**. **Log** shows what went wrong. In **Settings** you can restart, update, change the password, start ChatConnector with the computer, and set up alerts on another phone.
 
 ## How sending is protected
 

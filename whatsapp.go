@@ -54,6 +54,8 @@ func newWhatsapp(ctx context.Context, dir string, s *messageStore, h *health, re
 	store.DeviceProps.Os = proto.String("ChatConnector")
 	store.DeviceProps.RequireFullSync = proto.Bool(true)
 
+	whatsmeow.KeepAliveMaxFailTime = time.Minute // a dead connection, e.g. after a change of network
+
 	w := &whatsapp{client: whatsmeow.NewClient(device, log), store: s, health: h, restart: restart}
 	w.lastError.Store("")
 	w.client.InitialAutoReconnect = true

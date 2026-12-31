@@ -103,6 +103,22 @@ func (s *service) runTunnel(ctx context.Context) {
 	s.tunnel.run(ctx, s.dir, s.health, site)
 }
 
+// reconnectAfterSleep replaces the WhatsApp connection as soon as the device wakes up. It is dead by then,
+// but the library would take minutes to notice.
+func (s *service) reconnectAfterSleep(ctx context.Context) {
+	for ctx.Err() == nil {
+		before := time.Now().Round(0) // without the monotonic clock, which can stand still during sleep
+		pause(ctx, 5*time.Second)
+		if time.Now().Round(0).Sub(before) < time.Minute || !s.whatsapp.Paired() {
+			continue
+		}
+		slog.Info("the device slept, reconnecting to WhatsApp")
+		if err := s.whatsapp.Reconnect(); err != nil {
+			slog.Warn("not reconnected yet", "err", err)
+		}
+	}
+}
+
 // watch checks everything once a minute. It restarts the server when WhatsApp stays
 // down so long that the library's own reconnect loop has evidently given up.
 func (s *service) watch(ctx context.Context) {

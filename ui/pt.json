@@ -423,5 +423,8 @@
 "rejected": "recusada",
 "expired": "expirada",
 "failed": "falhou",
-"1 connected": "1 conectada"
+"1 connected": "1 conectada",
+"Start with the computer": "Iniciar com o computador",
+"Start by itself": "Iniciar sozinho",
+"Your AI apps can only reach your messages while ChatConnector is running. It can start by itself, so they connect again after every restart.": "As IAs só alcançam as suas mensagens enquanto o ChatConnector está funcionando. Ele pode iniciar sozinho, e assim elas voltam a se conectar sempre que o computador reiniciar."
 }

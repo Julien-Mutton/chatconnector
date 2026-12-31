@@ -75,7 +75,7 @@ func (t *tunnel) runNgrok(ctx context.Context, token string, handler func(public
 		}
 		publicURL := listener.URL().String()
 		t.set(func(s *tunnelState) { s.State, s.URL, s.Error = "online", publicURL, "" })
-		site := &http.Server{Handler: handler(publicURL), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
+		site := publicServer(handler(publicURL))
 		t.fail(site.Serve(listener))
 	}
 }
