@@ -17,5 +17,6 @@ jobs:
         with: { go-version-file: go.mod }
       - run: go vet ./...
       - run: go test ./...
+        env: { TEST_AUTOSTART: "${{ matrix.os != 'ubuntu-latest' && '1' || '' }}" } # the Linux runner has no user session
       - run: go build -o whatsMCP.exe .
       - run: packaging/smoke.sh ./whatsMCP.exe

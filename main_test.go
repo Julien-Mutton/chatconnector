@@ -661,3 +661,27 @@ func TestLogStaysSmall(t *testing.T) {
 		t.Error("the log grows without limit")
 	}
 }
+
+// Changes the real login items of this computer, so it only runs when asked to.
+func TestAutostart(t *testing.T) {
+	if os.Getenv("TEST_AUTOSTART") == "" {
+		t.Skip("set TEST_AUTOSTART=1 to run it")
+	}
+	if autostartEnabled() {
+		t.Fatal("already enabled; not touching it")
+	}
+	if err := setAutostart(true, filepath.Join(t.TempDir(), "with space", "whatsMCP")); err != nil {
+		t.Error(err)
+	}
+	if !autostartEnabled() {
+		t.Error("not enabled")
+	}
+	for range 2 { // turning it off twice is fine
+		if err := setAutostart(false, ""); err != nil {
+			t.Error(err)
+		}
+	}
+	if autostartEnabled() {
+		t.Error("still enabled")
+	}
+}
