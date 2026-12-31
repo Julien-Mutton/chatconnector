@@ -5,7 +5,7 @@ packaged=/usr/lib/chatconnector/ChatConnector
 own=${XDG_DATA_HOME:-$HOME/.local/share}/ChatConnector/ChatConnector
 if [ ! -e "$own" ] || [ "$packaged" -nt "$own" ]; then
   mkdir -p "${own%/*}"
-  cp "$packaged" "$own.copy"
-  mv "$own.copy" "$own"
+  cp "$packaged" "$own.$$"
+  mv "$own.$$" "$own"
 fi
 exec "$own" "$@"
