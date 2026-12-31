@@ -33,20 +33,22 @@ nav a:hover, .language:hover { text-decoration: underline }
 .small { margin: 1.4rem 0 0; font-size: .95rem; color: #b9dcc8 }
 
 /* The app's sign: a line that passes through a ring. Here the ring is the owner. */
-.demo { position: relative; display: grid; gap: .9rem; font-size: 1rem; line-height: 1.45 }
+.demo { font-size: 1rem; line-height: 1.45 }
 .demo p { margin: 0 }
-.demo > p, .draft, .sent { padding: .9rem 1.1rem; border-radius: 1.1rem }
-.you { justify-self: end; max-width: 85%; background: #14553a }
-.ai { max-width: 92%; background: #fff; color: var(--ink) }
-.gate { display: flex; align-items: center; gap: .8rem; padding-left: 1.6rem; color: var(--bright); font-weight: 650 }
-.gate::before { content: ""; width: 1.7rem; height: 1.7rem; border: .42rem solid var(--bright); border-radius: 50% }
-.demo::before { content: ""; position: absolute; left: 2.25rem; top: 5rem; bottom: 3rem; width: .4rem; background: #1d6b49; z-index: 0 }
-.demo > * { position: relative; z-index: 1 }
-.gate::before { background: var(--pine) }
-.draft { background: #fff; color: var(--ink); display: grid; gap: .6rem }
+.panel { display: grid; gap: .7rem; padding: 1.1rem; border-radius: 1.3rem; background: #0d4a31 }
+.chat p { width: fit-content; max-width: 86%; padding: .65rem .95rem; border-radius: 1rem }
+.mine { justify-self: end; background: #cdf3d9; color: var(--ink);  }
+.theirs { justify-self: start; background: #fff; color: var(--ink);  }
+.chat .mine { border-bottom-right-radius: .25rem }
+.chat .theirs { border-bottom-left-radius: .25rem }
+.gate, .link { position: relative; display: grid; place-items: center; height: 4.4rem }
+.gate::before, .link::before { content: ""; position: absolute; inset: 0 calc(50% - .15rem); background: var(--bright) }
+.gate::after { content: ""; position: relative; width: 2rem; height: 2rem; border: .45rem solid var(--bright); border-radius: 50%; background: var(--pine) }
+.gate span { position: absolute; left: calc(50% + 1.8rem); color: var(--bright); font-weight: 650 }
+.link { height: 1.8rem }
+.draft { background: #fff; color: var(--ink) }
 .draft i { justify-self: start; font-style: normal; font-weight: 650; background: var(--green); color: #fff; padding: .5rem 1.1rem; border-radius: 1.3rem }
-.sent { margin-top: .6rem; background: #cdf3d9; color: var(--ink) }
-.sent small { display: block; margin-top: .4rem; color: #2c5a42 }
+.sent small { justify-self: end; color: #b9dcc8 }
 
 .asks, .risks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4rem; margin: 2.2rem 0 0 }
 .asks > div, .risks > div { padding: 1.4rem 0; border-top: 1px solid var(--rule) }

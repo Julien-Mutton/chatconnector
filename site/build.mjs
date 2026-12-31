@@ -66,11 +66,11 @@ const page = t => {
     <p class="small">${t.free}<br>${t.unofficial} <a href="#risks">${t.readRisk}</a></p>
   </div>
   <div class="demo" role="img" aria-label="${esc(d.label)}">
-    <p class="you">${d.you}</p>
-    <p class="ai">${d.ai}</p>
+    <div class="panel chat"><b>Claude</b><p class="mine">${d.you}</p><p class="theirs">${d.ai}</p></div>
     <div class="gate"><span>${d.gate}</span></div>
-    <div class="draft"><b>${d.to}</b><p>${d.draft}</p><i>${d.approve}</i></div>
-    <div class="sent"><p>${d.draft}</p><small>${d.done}</small></div>
+    <div class="panel draft"><b>${d.to}</b><p>${d.draft}</p><i>${d.approve}</i></div>
+    <div class="link"></div>
+    <div class="panel chat sent"><b>WhatsApp</b><p class="mine">${d.draft}</p><small>${d.done}</small></div>
   </div>
 </section>
 </div>
