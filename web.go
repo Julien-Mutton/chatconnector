@@ -138,7 +138,7 @@ func (a *app) approvePage(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	risks, err := a.store.draftRisks(r.Context(), d)
+	risks, _, err := a.store.draftRisks(r.Context(), d)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -181,16 +181,22 @@ func (a *app) approve(w http.ResponseWriter, r *http.Request) {
 		render(w, http.StatusOK, "message", "Rejected. Nothing was sent.")
 		return
 	}
-	if err := a.wa.Send(ctx, d.Chat, d.Text); err != nil {
-		slog.Error("send failed", "err", err)
-		if _, err := a.store.moveDraft(ctx, id, "sending", "failed"); err != nil {
-			slog.Error("draft state not saved", "err", err)
-		}
+	if err := a.send(ctx, d); err != nil {
 		render(w, http.StatusBadGateway, "message", "WhatsApp reported an error: "+err.Error()+". Check the chat on your phone before trying again.")
 		return
 	}
-	if _, err := a.store.moveDraft(ctx, id, "sending", "sent"); err != nil {
+	render(w, http.StatusOK, "message", "Sent.")
+}
+
+// send delivers a draft that is already in state "sending" and records the outcome.
+func (a *app) send(ctx context.Context, d draft) error {
+	err, state := a.wa.Send(ctx, d.Chat, d.Text), "sent"
+	if err != nil {
+		slog.Error("send failed", "err", err)
+		state = "failed"
+	}
+	if _, err := a.store.moveDraft(ctx, d.ID, "sending", state); err != nil {
 		slog.Error("draft state not saved", "err", err)
 	}
-	render(w, http.StatusOK, "message", "Sent.")
+	return err
 }

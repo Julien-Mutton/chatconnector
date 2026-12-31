@@ -133,8 +133,8 @@ const askPassword = () => dialog('Set a new password', (close, cancel) => [
   h('p.muted', 'You do not need the old one. ', state.apps.length ? 'Your connected AI apps will ask for the new password.' : ''),
   passwordForm('Save password', cancel, close)])
 
-const ask = (title, text, label, path, done) => dialog(title, (close, cancel) => [h('p', text), h('div.actions', cancel,
-  h('button.danger.primary', label, { type: 'button', onclick: async e => { if (await act(e.currentTarget, path, {}, done) === true) close() } }))])
+const ask = (title, text, label, path, done, body = {}) => dialog(title, (close, cancel) => [h('p', text), h('div.actions', cancel,
+  h('button.danger.primary', label, { type: 'button', onclick: async e => { if (await act(e.currentTarget, path, body, done) === true) close() } }))])
 
 const askAlerts = () => dialog('Alerts on your phone', (close, cancel) => {
   const random = [...crypto.getRandomValues(new Uint8Array(8))].map(n => n.toString(16).padStart(2, '0')).join('')
@@ -186,7 +186,7 @@ const setup = {
   connect: () => h('section.card.pad', h('h2', 'Connect your first AI app'), h('p', 'WhatsApp and your address are ready. The guide shows every click, with the text to paste.'), h('a.button.primary', 'Open the guide', { href: '#connect' })),
   done: () => h('section.card.pad', h('h2', 'Everything works'), h('p', 'Ask your AI app something like:'),
     h('ul', h('li', '“List my latest WhatsApp chats”'), h('li', '“Summarize my chat with Ana since Monday”'), h('li', '“Draft a reply to Ana saying I will be there at ten”')),
-    h('p.muted', 'Drafts are never sent until you approve them.')),
+    h('p.muted', state.settings.approval ? 'Drafts are never sent until you approve them.' : 'Approval is off: your AI apps send messages without asking you.')),
 }
 
 function step() {
@@ -223,7 +223,7 @@ const guideStep = (title, text, picture) => h('li', h('div', h('h3', title), tex
 
 const loginStep = () => guideStep('Log in to your own server', [
   h('p', 'A page of your whatsMCP opens. Check that the address starts with:'), copy(state.tunnel.url),
-  h('p', 'Then enter your whatsMCP password and press ', h('strong', 'Allow'), '.')],
+  h('p', 'Then enter your whatsMCP password and press ', h('strong', 'Allow'), '.'), does('Forgot password?', askPassword)],
   shot('whatsMCP', 'Password', '*Your whatsMCP password', '*Allow'))
 const tryStep = where => guideStep('Try it', [h('p', where), copy('List my latest WhatsApp chats')])
 
@@ -274,7 +274,7 @@ function connect() {
       h('div.card.pad', { id: 'guide', role: 'tabpanel', 'aria-labelledby': 'tab-' + names.indexOf(tab) }, note && h('p.muted', note), h('ol.steps', steps)),
     ] : h('section.card.pad', h('p', 'Your public address comes first.'), h('a.button.primary', 'Continue the setup', { href: '#home' })),
     h('p.group-title', 'Connected apps'),
-    h('section.card', state.apps.length ? state.apps.map(a => item(appName(a.host), 'Can read messages and prepare drafts', button('Disconnect', 'disconnect-app', { client: a.client }, 'Disconnected', '.danger'))) : item('None yet', 'Apps appear here after they log in')),
+    h('section.card', state.apps.length ? state.apps.map(a => item(appName(a.host), state.settings.approval ? 'Can read messages and prepare drafts' : 'Can read and send messages', button('Disconnect', 'disconnect-app', { client: a.client }, 'Disconnected', '.danger'))) : item('None yet', 'Apps appear here after they log in')),
   ]
 }
 
@@ -297,6 +297,15 @@ function settings() {
         refresh()
       } })),
       item('Alerts on your phone', s.alerts ? 'On' : 'Off', s.alerts && button('Turn off', 'alerts', { url: '' }, 'Alerts are off'), does(s.alerts ? 'Show address' : 'Set up', askAlerts))),
+    group('Sending',
+      item('Approve every message', s.approval ? 'Nothing is sent until you approve it' : 'Off: AI apps send without asking you', h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': 'Approve every message', checked: s.approval, onchange: async e => {
+        if (e.target.checked) {
+          try { await api('approval', { on: 'true' }); say('You approve every message again') } catch (err) { say(err.message) }
+          return refresh()
+        }
+        e.target.checked = true // stays on until confirmed
+        ask('Send without asking you?', 'Your AI apps will send WhatsApp messages at once, in your name. A message someone sends you could trick the AI into sending something you did not want. Messages with a link or number copied from a different chat still wait for you.', 'Turn approval off', 'approval', 'Approval is off', { on: 'false' })
+      } }))),
     group('Access',
       state.password ? item('Password', 'Forgot it? Just set a new one', does('Change password', askPassword)) : item('Password', 'Not set yet', h('a.button', 'Set it up', { href: '#home' })),
       item('Public address', url || 'Not set up yet', url && does('Copy', async () => { await navigator.clipboard.writeText(url); say('Address copied') })),
@@ -349,8 +358,8 @@ const page = () => pages[location.hash.slice(1)] ? location.hash.slice(1) : 'hom
 
 // What each page depends on. It is redrawn only when that changes, so typing is never interrupted.
 const depends = {
-  home: () => [step(), state.whatsapp, state.tunnel, state.apps, state.problems, state.drafts, state.update, state.password],
-  connect: () => [state.tunnel.url, state.apps, state.blocked],
+  home: () => [step(), state.whatsapp, state.tunnel, state.apps, state.problems, state.drafts, state.update, state.password, state.settings.approval],
+  connect: () => [state.tunnel.url, state.apps, state.blocked, state.settings.approval],
   settings: () => [state.settings, state.tunnel, state.update, state.whatsapp.linked, state.whatsapp.online, state.password],
   log: () => [],
 }
@@ -391,4 +400,8 @@ async function refresh() {
 
 addEventListener('hashchange', () => { if (state) { draw(true); main.focus(); scrollTo(0, 0) } })
 await refresh()
+if (location.hash === '#password' && state) { // opened from “Forgot password?” on the login page
+  location.hash = 'settings'
+  askPassword()
+}
 setInterval(refresh, 2000)

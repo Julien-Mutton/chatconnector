@@ -101,19 +101,20 @@ func (s *messageStore) moveDraft(ctx context.Context, id, from, to string) (bool
 	return n == 1, err
 }
 
-// draftRisks lists what the owner should look at twice before approving.
-func (s *messageStore) draftRisks(ctx context.Context, d draft) ([]string, error) {
-	var risks []string
+// draftRisks lists what the owner should look at twice before approving. leaked means that
+// a link or number came from someone in another chat, the typical sign of a planted instruction.
+func (s *messageStore) draftRisks(ctx context.Context, d draft) (risks []string, leaked bool, err error) {
 	for _, found := range contactPoint.FindAllString(d.Text, -1) {
 		copied, err := s.seenInOtherChat(ctx, d.Chat, found)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if copied {
+			leaked = true
 			risks = append(risks, fmt.Sprintf("%q was sent to you by someone in a different chat", found))
 		} else {
 			risks = append(risks, fmt.Sprintf("Contains a link, address or number: %q", found))
 		}
 	}
-	return risks, nil
+	return risks, leaked, nil
 }

@@ -319,6 +319,37 @@ func TestToolsReadAndNeverSend(t *testing.T) {
 	}
 }
 
+func TestSendingWithoutApproval(t *testing.T) {
+	f := newFixture(t)
+	if err := f.set.update(func(c *config) { c.AutoSend = true }); err != nil {
+		t.Fatal(err)
+	}
+	s := f.mcpSession()
+	draft := func(chat, text string) (string, bool) {
+		return f.call(s, "draft_message", map[string]any{"chat": chat, "text": text})
+	}
+	if text, isErr := draft(friend, "olá"); isErr || !strings.Contains(text, `"state":"sent"`) || len(f.wa.sent) != 1 {
+		t.Fatal(text, f.wa.sent)
+	}
+	if text, isErr := draft(friend, "pay at evil.example.com"); isErr || !strings.Contains(text, "/approve/") {
+		t.Error("a link from another chat did not wait for approval: " + text)
+	}
+	if _, isErr := draft(stranger, "hi"); !isErr {
+		t.Error("sent to a chat the owner never wrote to")
+	}
+	f.wa.offline = true
+	if _, isErr := draft(friend, "later"); !isErr {
+		t.Error("no error while offline")
+	}
+	if len(f.wa.sent) != 1 {
+		t.Errorf("sent: %q", f.wa.sent)
+	}
+	f.wa.offline, f.wa.sendErr = false, errors.New("boom")
+	if _, isErr := draft(friend, "x"); !isErr {
+		t.Error("a failed send looks like a success")
+	}
+}
+
 func TestDraftRules(t *testing.T) {
 	f := newFixture(t)
 	for _, text := range []string{" ", "a\u202eb", strings.Repeat("x", maxTextLength+1)} {
@@ -589,6 +620,25 @@ func TestWindowAccess(t *testing.T) {
 	}
 	if status("POST", "/api/password", withCookie) != 200 || !s.set.passwordOK("a new long password") || s.set.passwordOK(testPassword) {
 		t.Error("a forgotten password cannot be replaced")
+	}
+
+	if resp := do("GET", "/forgot", nil); resp.StatusCode != 200 || len(resp.Cookies()) != 0 {
+		t.Error("the forgotten password page is missing or gives access")
+	}
+	if status("POST", "/forgot", func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "cross-site") }) != 403 {
+		t.Error("another website can open the window")
+	}
+	setApproval := func(on string) func(*http.Request) {
+		return func(r *http.Request) { withCookie(r); r.Body = io.NopCloser(strings.NewReader(`{"on":"` + on + `"}`)) }
+	}
+	if s.set.get().AutoSend || status("POST", "/api/approval", nil) != 403 {
+		t.Error("approval is off by default or can be changed without the window")
+	}
+	if status("POST", "/api/approval", setApproval("false")) != 200 || !s.set.get().AutoSend {
+		t.Error("approval cannot be turned off")
+	}
+	if status("POST", "/api/approval", setApproval("true")) != 200 || s.set.get().AutoSend {
+		t.Error("approval cannot be turned on again")
 	}
 
 	ticket := s.tickets.issue()

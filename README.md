@@ -1,6 +1,6 @@
 # whatsMCP
 
-An app that connects your own WhatsApp to Claude, ChatGPT and other AI apps. They can read, search and summarize your chats and prepare messages. **Only you can send**, by approving each message yourself.
+An app that connects your own WhatsApp to Claude, ChatGPT and other AI apps. They can read, search and summarize your chats and prepare messages. **Nothing is sent until you approve it**, unless you switch that off.
 
 Everything runs on your computer. There is no cloud service behind it.
 
@@ -30,7 +30,8 @@ On a server without a screen, start it with `--background`. Then run it again wi
 
 Anyone can write you a message that tries to give orders to your AI, so the AI is not trusted to send:
 
-- No tool sends. The AI gets a link to a draft; you log in there, see the exact text and recipient, and approve or reject.
+- By default no tool sends. The AI gets a link to a draft; you log in there, see the exact text and recipient, and approve or reject.
+- You can switch approval off under **Settings > Sending**. AI apps then send at once, in your name. Only messages with a link, address or number that someone sent you in a different chat still wait for you. A malicious message can trick an AI, so leave approval on unless you accept that risk.
 - Drafts go only to chats you have already written in: one chat per draft, at most 20 per hour, gone after an hour.
 - The page points out links and phone numbers, and says when one came from a different chat.
 - AI apps log in with OAuth 2.1 and PKCE. Apps that whatsMCP does not know have to be allowed in the window first.

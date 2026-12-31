@@ -201,6 +201,7 @@ func (a *app) register(w http.ResponseWriter, r *http.Request) {
 type authorizeRequest struct {
 	Client, Redirect, Challenge, State, Resource string
 	Host, Error                                  string
+	AutoSend                                     bool
 }
 
 func (a *app) parseAuthorize(r *http.Request) (authorizeRequest, error) {
@@ -210,6 +211,7 @@ func (a *app) parseAuthorize(r *http.Request) (authorizeRequest, error) {
 		Challenge: r.FormValue("code_challenge"),
 		State:     r.FormValue("state"),
 		Resource:  r.FormValue("resource"),
+		AutoSend:  a.set.get().AutoSend,
 	}
 	switch {
 	case !a.callbackAllowed(q.Redirect):

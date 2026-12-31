@@ -28,6 +28,10 @@ func openWindow(url string) error {
 	}
 	for _, browser := range []string{"google-chrome-stable", "google-chrome", "chromium", "chromium-browser", "brave", "brave-browser", "microsoft-edge-stable", "vivaldi-stable"} {
 		if path, err := exec.LookPath(browser); err == nil {
+			if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+				// Started before the owner logged in: systemd knows the screen by now, this process does not.
+				return exec.Command("systemd-run", "--user", "--collect", path, "--app="+url).Run()
+			}
 			return exec.Command(path, "--app="+url).Start()
 		}
 	}

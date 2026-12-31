@@ -30,6 +30,7 @@ type config struct {
 	PasswordHash string   `json:"password_hash"`
 	NtfyURL      string   `json:"ntfy_url"`
 	Callbacks    []string `json:"allowed_callbacks"`
+	AutoSend     bool     `json:"send_without_approval"`
 }
 
 type settings struct {
