@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # whisper.sh <linux|windows|darwin|android> <amd64|arm64> <output>   Builds the program that turns voice messages into text.
 set -euo pipefail
-system=$1 arch=$2 out=$(realpath -m "$3")
+system=$1 arch=$2 out=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
 commit=c331e9ca30b539cb5104150cabd654b6d6cd011c
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 git -C "$work" init -q

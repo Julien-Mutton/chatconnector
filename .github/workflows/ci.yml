@@ -47,7 +47,7 @@ jobs:
       - uses: actions/download-artifact@v4
         if: matrix.build
         with: { name: "${{ matrix.build }}", path: speech }
-      - run: packaging/whisper.sh darwin arm64 speech/whisper
+      - run: packaging/whisper.sh darwin amd64 "$RUNNER_TEMP/whisper-intel" && packaging/whisper.sh darwin arm64 speech/whisper
         if: runner.os == 'macOS'
       - run: go test -run 'TestVoice|TestReadFile' -v .
         env: { TEST_SPEECH: "1" }
