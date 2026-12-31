@@ -143,6 +143,15 @@ func knownCallback(raw string) bool {
 	case u.Host == "chatgpt.com":
 		return u.Path == "/connector_platform_oauth_redirect" || strings.HasPrefix(u.Path, "/connector/oauth/")
 	}
+	return geminiCallback(u)
+}
+
+// geminiCallback knows the addresses that developers.google.com/connected-apps/mcp/oauth lists. Gemini may register all of them at once.
+func geminiCallback(u *url.URL) bool {
+	switch u.Host {
+	case "oauth-redirect.googleusercontent.com", "oauth-redirect-sandbox.googleusercontent.com", "oauth-redirect-test.googleusercontent.com":
+		return u.Scheme == "https" && (strings.HasPrefix(u.Path, "/r/") || strings.HasPrefix(u.Path, "/a/"))
+	}
 	return false
 }
 
@@ -318,7 +327,12 @@ func (a *app) token(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	refresh, err := a.issue(r.Context(), grant{kind: "refresh", client: g.client, redirect: g.redirect}, refreshTTL)
+	refresh := r.PostFormValue("refresh_token")
+	if u, parseErr := url.Parse(g.redirect); g.kind == "refresh" && parseErr == nil && geminiCallback(u) {
+		_, err = a.store.db.ExecContext(r.Context(), `UPDATE tokens SET expires = ? WHERE hash = ?`, time.Now().Add(refreshTTL).Unix(), a.hash(refresh)) // Gemini ignores a new one
+	} else {
+		refresh, err = a.issue(r.Context(), grant{kind: "refresh", client: g.client, redirect: g.redirect}, refreshTTL)
+	}
 	if err != nil {
 		serverError(w, err)
 		return

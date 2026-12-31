@@ -452,9 +452,9 @@ function shot(title, ...rows) {
 
 const guideStep = (...parts) => parts // title, text, picture
 
-const loginStep = () => guideStep('Log in to your own server', [
+const loginStep = note => guideStep('Log in to your own server', [
   h('p', 'A page of your ChatConnector opens. Check that the address starts with:'), copy(state.tunnel.url),
-  h('p', 'Then enter your ChatConnector password and press ', h('strong', 'Allow'), '.'), does('Forgot password?', askPassword)],
+  h('p', 'Then enter your ChatConnector password and press ', h('strong', 'Allow'), '.'), note && h('p.muted', note), does('Forgot password?', askPassword)],
   shot('ChatConnector', tr('Password'), '*' + tr('Your ChatConnector password'), '*' + tr('Allow')))
 const tryStep = where => guideStep('Try it', [h('p', where), copy('List my latest WhatsApp chats')])
 
@@ -470,7 +470,13 @@ const guides = {
     guideStep('Fill in the form', [h('p', 'Name:'), copy('WhatsApp'), h('p', 'Description:'), copy('Read my WhatsApp and prepare messages for my approval'), h('p', 'MCP server URL:'), copy(url)], shot('Add custom MCP server', '*WhatsApp', '*Read my WhatsApp…', '*' + url)),
     guideStep('Choose OAuth', [h('p', 'Under authentication choose ', h('b', 'OAuth'), ' and leave client ID and secret empty. Accept the warning, then press ', h('b', 'Create as a plugin'), '.')], shot('Authentication', '*OAuth', '*I understand and want to continue', '*Create as a plugin')),
     loginStep(), tryStep('Start a new chat, type @, choose WhatsApp, and ask:')] },
-  Gemini: { about: 'Gemini CLI, in the terminal', computer: true, steps: url => ['This is for Gemini CLI, Google’s Gemini for the terminal. Google does not document a way to add a custom server to the normal Gemini app.',
+  Gemini: { about: 'The Gemini app and website', steps: url => ['For personal Google accounts in the US, from age 18, with Gemini in English and History on. You add it once, on a computer. Then it also works in the Gemini app on your phone.',
+    guideStep('Open Gemini’s connected apps', [h('p', link('Open gemini.google.com/apps', 'https://gemini.google.com/apps')), h('p', 'If the page does not open, press ', h('b', 'Settings'), ' in Gemini, then ', h('b', 'Connected Apps'), '.')], shot('Gemini', '*Settings', '*Connected Apps')),
+    guideStep('Add a custom app', [h('p', 'Look for ', h('b', 'Custom apps'), ' and press ', h('b', 'Add a custom app'), '. If it is missing, Google does not offer it for your account yet.')], shot('Connected Apps', 'Custom apps', '*Add a custom app')),
+    guideStep('Paste your address', [h('p', 'Address:'), copy(url), h('p', 'Press ', h('b', 'Next'), '. Leave the advanced features empty.')], shot('Add a custom app', '*' + url, '*Next')),
+    guideStep('Accept the warning', [h('p', 'If Gemini shows a warning about risks, tick the box and press ', h('b', 'Connect'), '. It may ask a second time after the login.')], shot('Gemini', '*I understand and accept', '*Connect')),
+    loginStep('The page says that oauth-redirect.googleusercontent.com wants access. That is Gemini.'), tryStep('In a new Gemini chat, type @, choose ChatConnector, and ask:')] },
+  'Gemini CLI': { about: 'In the terminal', computer: true, steps: url => ['',
     guideStep('Add the server', [h('p', 'Paste this into a terminal:'), copy(`gemini mcp add --transport http whatsapp ${url}`)]),
     guideStep('Log in', [h('p', 'Start ', h('code', 'gemini'), ' and type:'), copy('/mcp auth whatsapp')]),
     loginStep(), tryStep('In Gemini CLI, ask:')] },
@@ -484,7 +490,7 @@ const guides = {
     loginStep(), tryStep('Ask:')] },
 }
 const copyless = text => h('p', h('code', text))
-const appName = host => ({ 'claude.ai': 'Claude', 'claude.com': 'Claude', 'chatgpt.com': 'ChatGPT', localhost: 'An app on a computer', '127.0.0.1': 'An app on a computer' })[host] || host || 'Unknown app'
+const appName = host => ({ 'claude.ai': 'Claude', 'claude.com': 'Claude', 'chatgpt.com': 'ChatGPT', 'oauth-redirect.googleusercontent.com': 'Gemini', localhost: 'An app on a computer', '127.0.0.1': 'An app on a computer' })[host] || host || 'Unknown app'
 
 function guide(url) {
   const [note, ...steps] = guides[view.app].steps(url), [title, text, picture] = steps[view.at], last = view.at === steps.length - 1

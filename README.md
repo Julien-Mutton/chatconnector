@@ -1,6 +1,6 @@
 # ChatConnector
 
-**Use your own WhatsApp from Claude, ChatGPT and other AI apps.** They can read, search and summarize your chats and prepare messages. Nothing is sent until you approve it, unless you switch that off. Everything runs on your own computer or phone, with no cloud service of ours behind it.
+**Use your own WhatsApp from Claude, ChatGPT, Gemini and other AI apps.** They can read, search and summarize your chats and prepare messages. Nothing is sent until you approve it, unless you switch that off. Everything runs on your own computer or phone, with no cloud service of ours behind it.
 
 [**Website**](https://julien-mutton.github.io/chatconnector/) · [**Site em português**](https://julien-mutton.github.io/chatconnector/pt-br/) · [**Download**](#install) · [**Risks**](#know-this-first)
 
@@ -43,7 +43,8 @@ The app takes you through the setup one step at a time, on computers and phones 
 |---|---|
 | Claude, Claude Code | Works on every Claude plan |
 | ChatGPT | A plan that allows custom MCP servers |
-| Gemini | Gemini CLI. The normal Gemini app has no documented way to add a server |
+| Gemini | A personal Google account in the US, age 18 or over, Gemini in English with History on. You add it on the website; then it also works in the phone app ([Google's rules](https://support.google.com/gemini/answer/17209137)) |
+| Gemini CLI | Nothing special |
 | Others | A remote MCP server with OAuth |
 
 ### Tailscale or ngrok

@@ -265,6 +265,25 @@ func TestOAuthTokens(t *testing.T) {
 	}
 }
 
+// Google's guide: Gemini keeps its first refresh token and expects the same one back.
+func TestGeminiKeepsItsRefreshToken(t *testing.T) {
+	f := newFixture(t)
+	refresh, err := f.issue(t.Context(), grant{kind: "refresh", client: "g", redirect: "https://oauth-redirect.googleusercontent.com/r/abc"}, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		status, access, again := f.tokens(url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh}, "client_id": {"g"}})
+		if status != 200 || access == "" || again != refresh {
+			t.Fatal(status, again == refresh)
+		}
+	}
+	g, err := f.lookup(t.Context(), "refresh", refresh)
+	if err != nil || time.Until(g.expires) < refreshTTL-time.Hour {
+		t.Error("not extended", g.expires, err)
+	}
+}
+
 func TestAuthorizeRejects(t *testing.T) {
 	f := newFixture(t)
 	for name, change := range map[string]func(url.Values){
@@ -288,6 +307,10 @@ func TestRedirectAllowlist(t *testing.T) {
 		"https://chatgpt.com/connector_platform_oauth_redirect": true,
 		"https://chatgpt.com/connector/oauth/abc":               true,
 		"http://localhost:3118/callback":                        true,
+		"https://oauth-redirect.googleusercontent.com/r/abc":    true,
+		"https://oauth-redirect.googleusercontent.com/other":    false,
+		"http://oauth-redirect.googleusercontent.com/r/abc":     false,
+		"https://evil.googleusercontent.com/r/abc":              false,
 		"http://127.0.0.1:9/cb":                                 true,
 		"http://claude.ai/api/mcp/auth_callback":                false,
 		"https://claude.ai.evil.example/api/mcp/auth_callback":  false,
