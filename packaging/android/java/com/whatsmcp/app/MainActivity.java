@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        window.evaluateJavascript("window.goBack ? goBack() : false", handled -> {
+        window.evaluateJavascript("window.goBack ? goBack() : history.length > 1 && (history.back(), true)", handled -> {
             if (!"true".equals(handled)) moveTaskToBack(true);
         });
     }

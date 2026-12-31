@@ -89,4 +89,10 @@ Go only: `go test ./...` and `go build`. The window is plain HTML, CSS and JavaS
 
 The website is in `site/`: the words are in `text.mjs`, and `node site/build.mjs dist` builds it. A push to `main` publishes it.
 
+## License
+
+whatsMCP is free software under the [GNU General Public License, version 3](LICENSE), without any warranty. You may use, change and share it. If you share a version of it, share its source code under the same license.
+
+It contains libraries by other people, under the GPL-3, MPL-2, Apache-2, MIT, BSD and ISC licenses. [ui/licenses.txt](ui/licenses.txt) lists all of them with their full texts, and the app shows it under **Settings > License**. After changing a dependency, run `go run ./packaging/licenses`.
+
 whatsMCP is an independent project. It is not affiliated with or endorsed by WhatsApp, Meta, Anthropic, OpenAI or Google.

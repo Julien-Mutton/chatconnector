@@ -17,6 +17,9 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: go vet ./...
+      - name: The license list is complete
+        if: matrix.os == 'ubuntu-latest'
+        run: go run ./packaging/licenses && git diff --exit-code --stat ui/licenses.txt
       - run: go test ./...
         env: { TEST_AUTOSTART: "${{ matrix.os != 'ubuntu-latest' && '1' || '' }}" } # the Linux runner has no user session
       - run: go build -o whatsMCP.exe .

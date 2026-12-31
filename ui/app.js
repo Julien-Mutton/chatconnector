@@ -423,6 +423,7 @@ function settings() {
       item('Version ' + state.version, update.error || (update.available ? `Version ${update.latest} is ready` : update.latest ? 'Up to date' : state.version === 'dev' ? 'Test build, without updates' : 'Not checked yet'),
         state.version !== 'dev' && (update.available && state.mobile ? link('Download', update.download, '.button.primary') : update.available ? button('Update now', 'install-update', {}, 'Updated. Restarting…', '.primary') : button('Check for updates', 'check-update', {}, 'Checked'))),
       item('Restart', 'Takes a few seconds', button('Restart', 'restart', {}, 'Restarting…')),
+      item('License', 'Free software under the GNU GPL 3, without warranty. It includes libraries by other people', link('Show licenses', 'licenses.txt', '.button'), link('Source code', 'https://github.com/Julien-Mutton/whatsMCP', '.button')),
       item('Quit', 'Closing the window keeps it running. Quitting turns it off', does('Quit', () => ask('Quit whatsMCP?', 'Your AI apps lose access until you open it again.', 'Quit', 'quit', 'whatsMCP is off'), '.danger'))),
   ]
 }
