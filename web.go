@@ -48,6 +48,7 @@ type messenger interface {
 	Online() bool
 	Send(ctx context.Context, chat, text string) error
 	Contacts(ctx context.Context) (map[string]string, error)
+	File(ctx context.Context, f file) ([]byte, error)
 }
 
 func chatNames(ctx context.Context, wa messenger, store *messageStore) (map[string]string, error) {

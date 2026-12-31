@@ -1,12 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
-	"syscall"
 
-	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -15,11 +14,11 @@ const toastScript = `$ErrorActionPreference = 'Stop'
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-$xml.LoadXml('<toast activationType="protocol" launch="http://` + adminAddr + `/show"><visual><binding template="ToastGeneric"><text>ChatConnector</text><text>' + [Security.SecurityElement]::Escape($env:CHATCONNECTOR_TEXT) + '</text></binding></visual></toast>')
+$xml.LoadXml('<toast activationType="protocol" launch="' + [Security.SecurityElement]::Escape($env:CHATCONNECTOR_PAGE) + '"><visual><binding template="ToastGeneric"><text>ChatConnector</text><text>' + [Security.SecurityElement]::Escape($env:CHATCONNECTOR_TEXT) + '</text></binding></visual></toast>')
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('ChatConnector').Show((New-Object Windows.UI.Notifications.ToastNotification $xml))`
 
 // notifyUser shows a Windows notification. A click opens a page of this program that opens the window.
-func notifyUser(text string, _ func()) error {
+func notifyUser(text, page string, _ func()) error {
 	// Windows drops notifications of programs it does not know by name.
 	key, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Classes\AppUserModelId\ChatConnector`, registry.SET_VALUE)
 	if err != nil {
@@ -31,8 +30,8 @@ func notifyUser(text string, _ func()) error {
 		return err
 	}
 	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", toastScript)
-	cmd.Env = append(os.Environ(), "CHATCONNECTOR_TEXT="+text)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	cmd.Env = append(os.Environ(), "CHATCONNECTOR_TEXT="+text, "CHATCONNECTOR_PAGE="+cmp.Or(page, "http://"+adminAddr+"/show"))
+	hideWindow(cmd)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%w: %s", err, out)
 	}

@@ -162,11 +162,15 @@ func (s *service) adminRoutes() http.Handler {
 		"notifications": func(_ context.Context, in map[string]string) (any, error) {
 			return nil, s.set.update(func(c *config) { c.Quiet = in["on"] == "false" })
 		},
+		"voice": func(_ context.Context, in map[string]string) (any, error) {
+			return nil, s.set.update(func(c *config) { c.Voice = in["on"] == "true" })
+		},
+		"delete-messages": s.confirmed(func(ctx context.Context, _ map[string]string) (any, error) { return nil, s.store.deleteAll(ctx) }),
 		"language": func(_ context.Context, in map[string]string) (any, error) {
 			return nil, s.set.update(func(c *config) { c.Language = in["language"] })
 		},
 		"test-notification": func(context.Context, map[string]string) (any, error) {
-			return nil, s.showNotification(tr("This is a test. You get a message like this when WhatsApp disconnects or something else needs you."))
+			return nil, s.showNotification(tr("This is a test. You get a message like this when WhatsApp disconnects or something else needs you."), "")
 		},
 		"confirm-link": func(context.Context, map[string]string) (any, error) {
 			return s.tunnel.get().URL + "/confirm/" + s.gate.newLink(), nil
@@ -245,6 +249,11 @@ func (s *service) stateAPI(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	files, bytes, err := s.store.fileUse(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
 	cfg := s.set.get()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":   version,
@@ -253,13 +262,14 @@ func (s *service) stateAPI(w http.ResponseWriter, r *http.Request) {
 		"can_code":  s.gate.canSendCode(),
 		"passkeys":  passkeyList(cfg),
 		"mobile":    runtime.GOOS == "android",
-		"whatsapp":  map[string]any{"linked": s.whatsapp.Paired(), "online": s.whatsapp.Online(), "messages": messages, "chats": chats, "error": s.whatsapp.LastError()},
+		"whatsapp":  map[string]any{"linked": s.whatsapp.Paired(), "online": s.whatsapp.Online(), "messages": messages, "chats": chats, "files": files, "file_bytes": bytes, "error": s.whatsapp.LastError()},
 		"tunnel":    s.tunnel.get(),
 		"apps":      apps,
 		"drafts":    drafts,
 		"problems":  s.health.list(),
 		"blocked":   s.blocked.list(),
 		"settings":  map[string]any{"autostart": autostartEnabled(), "autostart_note": autostartNote, "alerts": cfg.NtfyURL, "approval": !cfg.AutoSend, "notifications": !cfg.Quiet, "language": cfg.Language, "callbacks": cfg.Callbacks, "folder": s.dir},
+		"voice":     s.speech.state(),
 		"update":    s.updates.get(),
 	})
 }

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 
 	"golang.org/x/sys/windows"
 )
@@ -14,6 +15,10 @@ func freeDisk(dir string) (free uint64, err error) {
 		return 0, err
 	}
 	return free, windows.GetDiskFreeSpaceEx(path, &free, nil, nil)
+}
+
+func hideWindow(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 }
 
 // openWindow uses Edge, which every supported Windows has, because it can show a page as an app window.

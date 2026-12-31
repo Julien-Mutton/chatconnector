@@ -16,6 +16,8 @@ func freeDisk(dir string) (uint64, error) {
 	return uint64(fs.Bavail) * uint64(fs.Bsize), err
 }
 
+func hideWindow(*exec.Cmd) {} // only Windows opens one
+
 // openWindow prefers a Chromium browser, which can show a page as an app window.
 func openWindow(url string) error {
 	if runtime.GOOS == "darwin" {

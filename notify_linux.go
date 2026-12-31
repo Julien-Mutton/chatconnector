@@ -10,7 +10,7 @@ import (
 )
 
 // notifyUser shows a desktop notification. A click on it calls open.
-func notifyUser(text string, open func()) error {
+func notifyUser(text, _ string, open func()) error {
 	bus, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return err

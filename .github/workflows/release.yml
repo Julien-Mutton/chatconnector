@@ -20,8 +20,9 @@ jobs:
       - run: go test ./...
       - name: Build
         run: |
+          sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix g++-aarch64-linux-gnu
           mkdir dist
-          build() { GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME ${4:-}" -o "$3" .; }
+          build() { packaging/whisper.sh $1 $2 speech/whisper; GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME ${4:-}" -o "$3" .; }
           go run github.com/tc-hib/go-winres@v0.3.3 simply --icon packaging/icon.png --manifest gui --product-name ChatConnector --file-description ChatConnector --arch amd64
           build windows amd64 dist/ChatConnector-windows.exe "-H=windowsgui"
           rm -f ./*.syso
@@ -46,7 +47,7 @@ jobs:
       - name: Build
         run: |
           mkdir dist
-          for arch in amd64 arm64; do GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o mac-$arch .; done
+          for arch in amd64 arm64; do packaging/whisper.sh darwin $arch speech/whisper; GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o mac-$arch .; done
           lipo -create -output dist/ChatConnector-macos mac-amd64 mac-arm64
           codesign --force -s - dist/ChatConnector-macos
       - name: Assemble the Mac app

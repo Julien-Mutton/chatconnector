@@ -188,6 +188,8 @@ func serve(dir string) int {
 	}()
 	go s.watch(ctx)
 	go s.reconnectAfterSleep(ctx)
+	go s.whatsapp.saveFiles(ctx)
+	go s.speech.run(ctx)
 	go s.runTunnel(ctx)
 
 	code := 0

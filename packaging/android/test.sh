@@ -94,6 +94,9 @@ adb shell input keyevent KEYCODE_SLEEP; adb shell dumpsys battery unplug >/dev/n
 wait_for 3 "$answers" "it still answers with the screen off, in deep sleep mode"
 adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset
 
+speech=$(adb shell pm path $app | head -1 | sed 's/package://; s/base.apk.*//')
+adb shell "run-as $app sh -c '$speech/lib/*/libwhisper.so --help'" 2>&1 | grep -q 'usage:' && echo "ok: the speech program runs" || { echo "FAILED: the speech program"; exit 1; }
+
 api autostart '{"on":"true"}' >/dev/null
 adb reboot; adb wait-for-device; sleep 10; adb wait-for-device; adb forward tcp:47321 tcp:47321
 wait_for 90 "$answers" "it starts with the phone, without opening the app"

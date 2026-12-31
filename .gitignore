@@ -2,3 +2,4 @@
 /ChatConnector*
 /dist/
 *.syso
+/speech/whisper

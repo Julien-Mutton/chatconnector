@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
@@ -57,13 +58,18 @@ public class ServerService extends Service {
             .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
     }
 
-    /** Shows what the program reports in lines that start with NOTIFY. Its other output is in its log file already. */
+    /** Shows what the program reports in lines of the form NOTIFY page text. The page is what a tap opens; empty means this app. Its other output is in its log file already. */
     private void follow(InputStream output) throws IOException {
         BufferedReader lines = new BufferedReader(new InputStreamReader(output, StandardCharsets.UTF_8));
         for (String line; (line = lines.readLine()) != null; ) {
             if (!line.startsWith("NOTIFY ")) continue;
-            String text = line.substring(7);
-            getSystemService(NotificationManager.class).notify(2, notification("alerts").setContentTitle("ChatConnector")
+            String[] part = line.split(" ", 3);
+            String page = part[1], text = part[2];
+            Notification.Builder alert = notification("alerts");
+            if (!page.isEmpty()) alert.setContentIntent(PendingIntent.getActivity(this, 1,
+                new Intent(Intent.ACTION_VIEW, Uri.parse(page)), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            // A waiting message does not replace a problem that is still shown.
+            getSystemService(NotificationManager.class).notify(page.isEmpty() ? 2 : 3, alert.setContentTitle("ChatConnector")
                 .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true).build());
         }
     }

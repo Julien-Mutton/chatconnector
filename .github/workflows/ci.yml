@@ -24,6 +24,33 @@ jobs:
         env: { TEST_AUTOSTART: "${{ matrix.os != 'ubuntu-latest' && '1' || '' }}" } # the Linux runner has no user session
       - run: go build -o ChatConnector.exe .
       - run: packaging/smoke.sh ./ChatConnector.exe
+  speech-build:
+    runs-on: ubuntu-latest
+    strategy: { matrix: { target: [linux amd64, linux arm64, windows amd64] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix g++-aarch64-linux-gnu
+      - run: packaging/whisper.sh ${{ matrix.target }} whisper && echo "name=speech-$(tr ' ' - <<<'${{ matrix.target }}')" >>"$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ env.name }}", path: whisper }
+  speech:
+    needs: speech-build
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ os: ubuntu-latest, build: speech-linux-amd64 }, { os: ubuntu-24.04-arm, build: speech-linux-arm64 }, { os: windows-latest, build: speech-windows-amd64 }, { os: macos-latest }] }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: actions/download-artifact@v4
+        if: matrix.build
+        with: { name: "${{ matrix.build }}", path: speech }
+      - run: packaging/whisper.sh darwin arm64 speech/whisper
+        if: runner.os == 'macOS'
+      - run: go test -run 'TestVoice|TestReadFile' -v .
+        env: { TEST_SPEECH: "1" }
   ubuntu-package:
     strategy:
       fail-fast: false

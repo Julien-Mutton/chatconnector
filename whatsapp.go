@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -28,6 +29,8 @@ type whatsapp struct {
 
 	linkMu sync.Mutex
 	qr     string // empty when no linking attempt is running
+
+	uploads sync.Map // message id -> chan *events.MediaRetry, see uploadAgain
 }
 
 func newWhatsapp(ctx context.Context, dir string, s *messageStore, h *health, restart func()) (*whatsapp, error) {
@@ -58,6 +61,7 @@ func newWhatsapp(ctx context.Context, dir string, s *messageStore, h *health, re
 
 	w := &whatsapp{client: whatsmeow.NewClient(device, log), store: s, health: h, restart: restart}
 	w.lastError.Store("")
+	w.client.SetMediaHTTPClient(&http.Client{Transport: limited{http.DefaultTransport}})
 	w.client.InitialAutoReconnect = true
 	// Together with the handler's return value: a message that could not be saved is not acknowledged, so WhatsApp delivers it again.
 	w.client.SynchronousAck = true
@@ -233,6 +237,10 @@ func (w *whatsapp) handle(evt any) bool {
 		}
 	case *events.JoinedGroup:
 		err = w.store.setGroupName(ctx, e.JID.String(), e.Name)
+	case *events.MediaRetry:
+		if waiting, ok := w.uploads.LoadAndDelete(e.MessageID); ok {
+			waiting.(chan *events.MediaRetry) <- e
+		}
 	case *events.Connected:
 		w.lastError.Store("")
 		go func() {
@@ -321,6 +329,9 @@ func (w *whatsapp) saveMessage(ctx context.Context, e *events.Message) error {
 		case waE2E.ProtocolMessage_MESSAGE_EDIT:
 			return w.store.editMessage(ctx, chat, p.GetKey().GetID(), sender, messageText(p.GetEditedMessage()))
 		case waE2E.ProtocolMessage_REVOKE:
+			if err := w.store.deleteFile(ctx, chat, p.GetKey().GetID(), sender); err != nil {
+				return err
+			}
 			return w.store.editMessage(ctx, chat, p.GetKey().GetID(), sender, "[deleted]")
 		}
 		return nil
@@ -329,10 +340,13 @@ func (w *whatsapp) saveMessage(ctx context.Context, e *events.Message) error {
 	if text == "" {
 		return nil
 	}
-	return w.store.addMessage(ctx, message{
+	if err := w.store.addMessage(ctx, message{
 		Chat: chat, ID: e.Info.ID, Sender: sender, Name: e.Info.PushName,
 		FromMe: e.Info.IsFromMe, ts: e.Info.Timestamp.Unix(), Text: text,
-	})
+	}); err != nil {
+		return err
+	}
+	return w.store.addFile(ctx, chat, e)
 }
 
 // canonical maps WhatsApp's hidden ids (LIDs) to phone numbers, so one person is one chat.

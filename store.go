@@ -31,6 +31,22 @@ CREATE TRIGGER IF NOT EXISTS messages_au AFTER UPDATE OF text ON messages BEGIN
 	INSERT INTO messages_fts (messages_fts, rowid, text) VALUES ('delete', old.n, old.text);
 	INSERT INTO messages_fts (rowid, text) VALUES (new.n, new.text);
 END;
+CREATE TABLE IF NOT EXISTS files (
+	n       INTEGER PRIMARY KEY AUTOINCREMENT,
+	chat    TEXT NOT NULL,
+	id      TEXT NOT NULL,
+	kind    TEXT NOT NULL,
+	name    TEXT NOT NULL,
+	from_me INTEGER NOT NULL,
+	ts      INTEGER NOT NULL,
+	ref     BLOB NOT NULL,
+	saved   INTEGER NOT NULL DEFAULT 0,
+	size    INTEGER NOT NULL DEFAULT 0,
+	tries   INTEGER NOT NULL DEFAULT 0,
+	seen    INTEGER NOT NULL DEFAULT 0,
+	text    TEXT NOT NULL DEFAULT '',
+	UNIQUE (chat, id)
+);
 CREATE TABLE IF NOT EXISTS groups (chat TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS drafts (
 	id      TEXT PRIMARY KEY,
@@ -48,12 +64,15 @@ CREATE TABLE IF NOT EXISTS tokens (
 	expires   INTEGER NOT NULL
 );`
 
-type messageStore struct{ db *sql.DB }
+type messageStore struct {
+	db  *sql.DB
+	dir string
+}
 
 type message struct {
 	Chat, ID, Sender, Name, Text string
 	FromMe                       bool
-	ts                           int64
+	ts, file                     int64
 }
 
 func openDB(dir, file string) (*sql.DB, error) {
@@ -66,7 +85,7 @@ func openStore(dir string) (*messageStore, error) {
 		return nil, err
 	}
 	_, err = db.Exec(schema)
-	return &messageStore{db}, err
+	return &messageStore{db, dir}, err
 }
 
 func (s *messageStore) addMessage(ctx context.Context, m message) error {
@@ -149,13 +168,15 @@ func (s *messageStore) hasWrittenTo(ctx context.Context, chat string) (ok bool, 
 
 func (s *messageStore) seenInOtherChat(ctx context.Context, chat, fragment string) (ok bool, err error) {
 	err = s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM messages
-		WHERE chat <> ? AND NOT from_me AND instr(lower(text), lower(?)) > 0)`, chat, fragment).Scan(&ok)
+		WHERE chat <> ?1 AND NOT from_me AND instr(lower(text), lower(?2)) > 0)
+		OR EXISTS (SELECT 1 FROM files WHERE chat <> ?1 AND NOT from_me AND instr(lower(text), lower(?2)) > 0)`, chat, fragment).Scan(&ok)
 	return
 }
 
 // messages returns the newest matches in chronological order. Empty filters match everything.
 func (s *messageStore) messages(ctx context.Context, chat, query string, since int64, limit, offset int) ([]message, error) {
-	q := `SELECT chat, sender, name, from_me, ts, text FROM messages WHERE ts >= ?`
+	q := `SELECT chat, sender, name, from_me, ts, text, coalesce((SELECT n FROM files f WHERE f.chat = messages.chat AND f.id = messages.id), 0)
+		FROM messages WHERE ts >= ?`
 	args := []any{since}
 	if chat != "" {
 		q += ` AND chat = ?`
@@ -173,7 +194,7 @@ func (s *messageStore) messages(ctx context.Context, chat, query string, since i
 	out := []message{}
 	for rows.Next() {
 		var m message
-		if err := rows.Scan(&m.Chat, &m.Sender, &m.Name, &m.FromMe, &m.ts, &m.Text); err != nil {
+		if err := rows.Scan(&m.Chat, &m.Sender, &m.Name, &m.FromMe, &m.ts, &m.Text, &m.file); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

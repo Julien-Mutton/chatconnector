@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -23,6 +24,7 @@ type service struct {
 	tickets  tickets
 	exit     chan int
 	gate     *gate
+	speech   *speech
 }
 
 func newService(ctx context.Context, dir string, log *logFile) (*service, error) {
@@ -41,6 +43,7 @@ func newService(ctx context.Context, dir string, log *logFile) (*service, error)
 	if s.whatsapp, err = newWhatsapp(ctx, dir, s.store, s.health, func() { s.stop(exitRestart) }); err != nil {
 		return nil, err
 	}
+	s.speech = &speech{dir: filepath.Join(dir, "speech"), exe: s.exe, set: s.set, store: s.store}
 	s.tunnel.state.Provider = "tailscale"
 	if s.set.get().NgrokToken != "" {
 		s.tunnel.state.Provider = "ngrok"
@@ -62,18 +65,23 @@ func (s *service) openWindow(to string) error {
 	return openWindow("http://" + adminAddr + "/open?ticket=" + s.tickets.issue() + to)
 }
 
-func (s *service) notifyHere(text string) {
+func (s *service) notifyHere(text, page string) {
 	if s.set.get().Quiet {
 		return
 	}
-	if err := s.showNotification(text); err != nil {
+	if err := s.showNotification(text, page); err != nil {
 		slog.Error("notification not shown", "err", err)
 	}
 }
 
-func (s *service) showNotification(text string) error {
-	return notifyUser(text, func() {
-		if err := s.openWindow(""); err != nil {
+// showNotification opens page when it is clicked, or the app window when page is empty.
+func (s *service) showNotification(text, page string) error {
+	return notifyUser(text, page, func() {
+		open := func() error { return s.openWindow("") }
+		if page != "" {
+			open = func() error { return openWindow(page) }
+		}
+		if err := open(); err != nil {
 			slog.Error("window not opened", "err", err)
 		}
 	})

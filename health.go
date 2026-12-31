@@ -24,10 +24,10 @@ type health struct {
 	mu       sync.Mutex
 	problems map[string]string
 	ntfyURL  func() string
-	local    func(text string) // shows it on this device
+	local    func(text, page string) // shows it on this device; a click opens page
 }
 
-func newHealth(ntfyURL func() string, local func(string)) *health {
+func newHealth(ntfyURL func() string, local func(text, page string)) *health {
 	return &health{problems: map[string]string{}, ntfyURL: ntfyURL, local: local}
 }
 
@@ -64,13 +64,30 @@ func (h *health) list() []string {
 
 func (h *health) notify(text string) {
 	slog.Warn(text)
-	text = tr(text)
-	h.local(text)
+	h.local(tr(text), "")
+	h.push(text, "")
+}
+
+// draftWaits leaves the name out of the push message, because that one passes through somebody else's server.
+func (h *health) draftWaits(name, page string) {
+	h.local(tr("A message to "+name+" waits for your approval"), page)
+	h.push("A message waits for your approval", page)
+}
+
+func (h *health) push(text, page string) {
 	to := h.ntfyURL()
 	if to == "" {
 		return
 	}
-	resp, err := httpClient.Post(to, "text/plain", strings.NewReader("ChatConnector: "+text))
+	req, err := http.NewRequest(http.MethodPost, to, strings.NewReader("ChatConnector: "+tr(text)))
+	if err != nil {
+		slog.Error("alert not delivered", "err", err)
+		return
+	}
+	if page != "" {
+		req.Header.Set("Click", page)
+	}
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		slog.Error("alert not delivered", "err", err)
 		return

@@ -15,6 +15,7 @@ for arch in "$@"; do
   mkdir -p "$work/apk/lib/$abi"
   (cd "$root" && CGO_ENABLED=1 GOOS=android GOARCH=$arch CC=$clang/$cc-linux-android26-clang go build -tags sqlite_fts5 -trimpath \
     -ldflags "-s -w -X main.version=$version -extldflags=-Wl,-z,max-page-size=16384" -o "$work/apk/lib/$abi/libchatconnector.so" .)
+  "$root/packaging/whisper.sh" android "$arch" "$work/apk/lib/$abi/libwhisper.so"
 done
 
 debug=()

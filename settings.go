@@ -38,6 +38,7 @@ type config struct {
 	Owner        string    `json:"owner"` // the WhatsApp number that may receive codes
 	PasskeyUser  []byte    `json:"passkey_user"`
 	Passkeys     []passkey `json:"passkeys"`
+	Voice        bool      `json:"understand_voice_messages"`
 }
 
 type settings struct {

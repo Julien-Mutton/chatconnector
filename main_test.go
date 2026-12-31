@@ -46,6 +46,7 @@ type fakeWhatsapp struct {
 	sent     []string
 	account  string
 	codes    []string
+	file     []byte
 }
 
 func (f *fakeWhatsapp) Paired() bool { return !f.unlinked }
@@ -57,6 +58,8 @@ func (f *fakeWhatsapp) Send(_ context.Context, chat, text string) error {
 	f.sent = append(f.sent, chat+"|"+text)
 	return f.sendErr
 }
+
+func (f *fakeWhatsapp) File(context.Context, file) ([]byte, error) { return f.file, nil }
 
 type fixture struct {
 	*app
@@ -79,7 +82,7 @@ func newFixture(t *testing.T) *fixture {
 	if err := set.setPassword(testPassword); err != nil {
 		t.Fatal(err)
 	}
-	a := &app{set: set, store: s, health: newHealth(func() string { return "" }, func(string) {}), wa: wa, blocked: &blockedCallbacks{}}
+	a := &app{set: set, store: s, health: newHealth(func() string { return "" }, func(string, string) {}), wa: wa, blocked: &blockedCallbacks{}}
 	a.gate = &gate{set: set, account: func() string { return wa.account }, send: func(_ context.Context, text string) error { wa.codes = append(wa.codes, text); return nil }}
 	// TLS, because the session cookie is Secure.
 	server := httptest.NewUnstartedServer(nil)
@@ -519,7 +522,7 @@ func TestHealthAlertsOncePerProblem(t *testing.T) {
 	}))
 	defer server.Close()
 	shown := 0
-	h := newHealth(func() string { return server.URL }, func(string) { shown++ })
+	h := newHealth(func() string { return server.URL }, func(string, string) { shown++ })
 	h.clear("disk")
 	h.set("disk", "low")
 	h.set("disk", "low")
@@ -532,8 +535,9 @@ func TestHealthAlertsOncePerProblem(t *testing.T) {
 	}
 }
 
-func TestUnlinkedServerStillAnswers(t *testing.T) {
-	f := newFixture(t)
+// newTestWhatsapp is a WhatsApp connection that was never linked.
+func newTestWhatsapp(t *testing.T, f *fixture) *whatsapp {
+	t.Helper()
 	db, err := openDB(t.TempDir(), "session.db")
 	if err != nil {
 		t.Fatal(err)
@@ -543,7 +547,12 @@ func TestUnlinkedServerStillAnswers(t *testing.T) {
 	if err := container.Upgrade(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	f.app.wa = &whatsapp{client: whatsmeow.NewClient(container.NewDevice(), nil), store: f.store, health: f.health}
+	return &whatsapp{client: whatsmeow.NewClient(container.NewDevice(), nil), store: f.store, health: f.health}
+}
+
+func TestUnlinkedServerStillAnswers(t *testing.T) {
+	f := newFixture(t)
+	f.app.wa = newTestWhatsapp(t, f)
 	if text, isErr := f.call(f.mcpSession(), "list_chats", nil); isErr || !strings.Contains(text, friend) {
 		t.Error(text)
 	}
@@ -969,7 +978,7 @@ func TestNotification(t *testing.T) {
 	if os.Getenv("TEST_AUTOSTART") == "" {
 		t.Skip("set TEST_AUTOSTART=1 to run it")
 	}
-	if err := notifyUser(`A test: <b> & "quotes" $(x)`, func() {}); err != nil {
+	if err := notifyUser(`A test: <b> & "quotes" $(x)`, "", func() {}); err != nil {
 		t.Error(err)
 	}
 }

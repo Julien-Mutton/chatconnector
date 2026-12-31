@@ -52,6 +52,15 @@ func main() {
 		}
 	}
 
+	// Not Go libraries: the PDF reader inside go-pdfium, and the speech program with its model.
+	for name, file := range map[string]string{"PDFium and the libraries in it": "PDFium.txt", "whisper.cpp and the Whisper speech model by OpenAI": "whisper.cpp.txt"} {
+		body, err := os.ReadFile(filepath.Join("packaging/licenses/other", file))
+		if err != nil {
+			log.Fatal(err)
+		}
+		users[strings.TrimSpace(string(body))] = []string{name}
+	}
+
 	names := func(text string) string { return strings.Join(users[text], "\n") }
 	texts := slices.SortedFunc(maps.Keys(users), func(a, b string) int { return strings.Compare(names(a)+a, names(b)+b) })
 	var file strings.Builder
