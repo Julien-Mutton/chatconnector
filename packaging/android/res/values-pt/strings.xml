@@ -1,0 +1,7 @@
+<resources>
+    <string name="no_browser">Nenhum navegador está instalado</string>
+    <string name="not_started">O servidor não iniciou. Feche o app e abra de novo.</string>
+    <string name="running">O ChatConnector está funcionando</string>
+    <string name="server">Servidor</string>
+    <string name="problems">Problemas</string>
+</resources>

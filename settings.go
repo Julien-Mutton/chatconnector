@@ -31,6 +31,7 @@ type config struct {
 	PasswordHash string    `json:"password_hash"`
 	NtfyURL      string    `json:"ntfy_url"`
 	Callbacks    []string  `json:"allowed_callbacks"`
+	Language     string    `json:"language"` // "pt" or "en", empty until the window was opened once
 	Quiet        bool      `json:"no_notifications"`
 	NgrokToken   string    `json:"ngrok_token"` // set: ngrok gives the address and not Tailscale
 	AutoSend     bool      `json:"send_without_approval"`
@@ -57,7 +58,9 @@ func openSettings(dir string) (*settings, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s, json.Unmarshal(body, &s.cfg)
+	err = json.Unmarshal(body, &s.cfg)
+	portuguese.Store(s.cfg.Language == "pt")
+	return s, err
 }
 
 func (s *settings) get() config {
@@ -86,6 +89,7 @@ func (s *settings) update(change func(*config)) error {
 		return err
 	}
 	s.cfg = next
+	portuguese.Store(next.Language == "pt")
 	return nil
 }
 

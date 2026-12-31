@@ -64,6 +64,7 @@ func (h *health) list() []string {
 
 func (h *health) notify(text string) {
 	slog.Warn(text)
+	text = tr(text)
 	h.local(text)
 	to := h.ntfyURL()
 	if to == "" {

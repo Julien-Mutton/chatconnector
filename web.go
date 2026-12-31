@@ -23,7 +23,7 @@ var pagesHTML string
 var passkeyJS string
 
 var (
-	pages    = template.Must(template.New("").Parse(pagesHTML))
+	pages    = template.Must(template.New("").Funcs(template.FuncMap{"t": tr, "portuguese": portuguese.Load}).Parse(pagesHTML))
 	nextPath = regexp.MustCompile(`^/(approve/[A-Z0-9]+)?$`)
 )
 
@@ -128,7 +128,7 @@ func (a *app) passkeyRoutes(mux *http.ServeMux) {
 	}
 	answer := func(w http.ResponseWriter, out any, err error) {
 		if err != nil {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": tr(err.Error())})
 			return
 		}
 		writeJSON(w, http.StatusOK, out)

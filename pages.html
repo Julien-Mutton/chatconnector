@@ -1,11 +1,11 @@
 {{define "head"}}<!doctype html>
-<html lang="en">
+<html lang="{{if portuguese}}pt-BR{{else}}en{{end}}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ChatConnector</title>
 <style>
-:root { color-scheme: light dark; --bg: #f4f4f6; --surface: #fff; --ink: #1b1b1f; --muted: #5a5a63; --control: #85858f; --accent: #0e7a45; --on-accent: #fff; --warn: #8f4a00 }
-@media (prefers-color-scheme: dark) { :root { --bg: #131316; --surface: #1f1f24; --ink: #f2f2f5; --muted: #a6a6b0; --control: #777783; --accent: #34d17c; --on-accent: #07210f; --warn: #ffbe6b } }
+:root { color-scheme: light dark; --bg: #f2f7f4; --surface: #fff; --ink: #0d1711; --muted: #50605a; --control: #74867d; --accent: #0b7a43; --on-accent: #fff; --warn: #8f4a00 }
+@media (prefers-color-scheme: dark) { :root { --bg: #080d0a; --surface: #121b16; --ink: #eef6f1; --muted: #a0b3a8; --control: #6d8277; --accent: #3ddc84; --on-accent: #04200f; --warn: #ffbe6b } }
 .muted { color: var(--muted) }
 body { font: 1rem/1.5 system-ui, "Segoe UI", sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; background: var(--bg); color: var(--ink) }
 h1 { font-size: 1.3rem }
@@ -22,59 +22,59 @@ code { overflow-wrap: anywhere }
 </style>
 <h1>ChatConnector</h1>{{end}}
 
-{{define "password"}}{{with .Error}}<p role="alert" class="warn">{{.}}</p>{{end}}
-<label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label>{{end}}
+{{define "password"}}{{with .Error}}<p role="alert" class="warn">{{t .}}</p>{{end}}
+<label>{{t "Password"}}<input type="password" name="password" autocomplete="current-password" required autofocus></label>{{end}}
 
 {{define "use-passkey"}}<input type="hidden" name="passkey">
-<button type="button" id="passkey-button">Use a passkey</button>
-<p id="passkey-error" role="alert" class="warn" hidden></p>
+<button type="button" id="passkey-button">{{t "Use a passkey"}}</button>
+<p id="passkey-error" role="alert" class="warn" hidden data-unsupported="{{t "This browser does not support passkeys."}}" data-cancelled="{{t "Cancelled, or no passkey for this site on this device."}}" data-exists="{{t "This device already has a passkey."}}" data-done="{{t "Done. Next time, choose “Use a passkey” instead of typing the password. You can close this page."}}"></p>
 <script src="/passkey.js" type="module"></script>{{end}}
 
 {{define "passkeys"}}{{template "head"}}
-<p>A passkey lets you log in with your fingerprint, face or device PIN. It is made for this device and only works on this address.</p>
+<p>{{t "A passkey lets you log in with your fingerprint, face or device PIN. It is made for this device and only works on this address."}}</p>
 <form>
-<label>Your ChatConnector password<input type="password" name="password" autocomplete="current-password" required autofocus></label>
-<button type="button" id="passkey-button" class="primary" data-does="create">Create a passkey</button>
-<p id="passkey-error" role="alert" class="warn" hidden></p>
+<label>{{t "Your ChatConnector password"}}<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+<button type="button" id="passkey-button" class="primary" data-does="create">{{t "Create a passkey"}}</button>
+<p id="passkey-error" role="alert" class="warn" hidden data-unsupported="{{t "This browser does not support passkeys."}}" data-cancelled="{{t "Cancelled, or no passkey for this site on this device."}}" data-exists="{{t "This device already has a passkey."}}" data-done="{{t "Done. Next time, choose “Use a passkey” instead of typing the password. You can close this page."}}"></p>
 </form>
 <script src="/passkey.js" type="module"></script>{{end}}
 
-{{define "confirm"}}{{template "head"}}{{with .Error}}<p role="alert" class="warn">{{.}}</p>{{end}}
-<p>Your ChatConnector app asks you to confirm a change of its security settings.</p>
-<p class="warn">Continue only if you started this yourself, just now, in the app.</p>
+{{define "confirm"}}{{template "head"}}{{with .Error}}<p role="alert" class="warn">{{t .}}</p>{{end}}
+<p>{{t "Your ChatConnector app asks you to confirm a change of its security settings."}}</p>
+<p class="warn">{{t "Continue only if you started this yourself, just now, in the app."}}</p>
 <form method="post" action="/confirm/{{.Link}}">{{template "use-passkey"}}</form>{{end}}
 
 {{define "forgot-help"}}<details>
-<summary>Forgot password?</summary>
-<p><strong>On the device where ChatConnector runs:</strong><br><a class="button" href="http://127.0.0.1:47321/forgot" target="_blank" rel="noreferrer">Set a new password</a></p>
-<p><strong>On any other device:</strong><br>go to the one where ChatConnector runs, open the app and choose Settings &rarr; Change password.</p>
-<p class="muted">Then come back here and use the new password.</p>
+<summary>{{t "Forgot password?"}}</summary>
+<p><strong>{{t "On the device where ChatConnector runs:"}}</strong><br><a class="button" href="http://127.0.0.1:47321/forgot" target="_blank" rel="noreferrer">{{t "Set a new password"}}</a></p>
+<p><strong>{{t "On any other device:"}}</strong><br>{{t "go to the one where ChatConnector runs, open the app and choose Settings, Messages and login, Password."}}</p>
+<p class="muted">{{t "Then come back here and use the new password."}}</p>
 </details>{{end}}
 
 {{define "open-app"}}{{template "head"}}
-{{if eq .Path "/forgot"}}<p>You can set a new password in the ChatConnector app. If you forgot the old one, it can send a code to your WhatsApp.</p>
-{{else}}<p>The ChatConnector app shows what happened and what you can do.</p>{{end}}
-{{if .Android}}<a class="button" href="chatconnector://password">Open ChatConnector</a>
-{{else}}<form method="post" action="{{.Path}}"><button class="primary">Open ChatConnector</button></form>{{end}}{{end}}
+{{if eq .Path "/forgot"}}<p>{{t "You can set a new password in the ChatConnector app. If you forgot the old one, it can send a code to your WhatsApp."}}</p>
+{{else}}<p>{{t "The ChatConnector app shows what happened and what you can do."}}</p>{{end}}
+{{if .Android}}<a class="button" href="chatconnector://password">{{t "Open ChatConnector"}}</a>
+{{else}}<form method="post" action="{{.Path}}"><button class="primary">{{t "Open ChatConnector"}}</button></form>{{end}}{{end}}
 
 {{define "app-opened"}}{{template "head"}}
-<p>The ChatConnector window is opening.{{if eq .Path "/forgot"}} Set the new password there, then go back to the page that asked for it.{{end}}</p>
-<p class="muted">No window? Open ChatConnector from your applications.{{if eq .Path "/forgot"}} Choose Settings &rarr; Change password.{{end}}</p>{{end}}
+<p>{{t "The ChatConnector window is opening."}}{{if eq .Path "/forgot"}} {{t "Set the new password there, then go back to the page that asked for it."}}{{end}}</p>
+<p class="muted">{{t "No window? Open ChatConnector from your applications."}}</p>{{end}}
 
-{{define "message"}}{{template "head"}}<p>{{.}}</p>{{end}}
+{{define "message"}}{{template "head"}}<p>{{t .}}</p>{{end}}
 
 {{define "login"}}{{template "head"}}
 <form method="post" action="/login">
 <input type="hidden" name="next" value="{{.Next}}">
 {{template "password" .}}
-<button class="primary">Log in</button>
+<button class="primary">{{t "Log in"}}</button>
 {{if .Passkeys}}{{template "use-passkey"}}{{end}}
 </form>
 {{template "forgot-help"}}{{end}}
 
 {{define "authorize"}}{{template "head"}}
-<p><strong>{{.Host}}</strong> wants to read your WhatsApp messages and {{if .AutoSend}}send messages without asking you{{else}}prepare drafts{{end}}.</p>
-<p class="warn">Continue only if you started this yourself, just now, from that app.</p>
+<p><strong>{{.Host}}</strong> {{if .AutoSend}}{{t "wants to read your WhatsApp messages and send messages without asking you."}}{{else}}{{t "wants to read your WhatsApp messages and prepare drafts."}}{{end}}</p>
+<p class="warn">{{t "Continue only if you started this yourself, just now, from that app."}}</p>
 <form method="post" action="/authorize">
 <input type="hidden" name="response_type" value="code">
 <input type="hidden" name="code_challenge_method" value="S256">
@@ -84,18 +84,18 @@ code { overflow-wrap: anywhere }
 <input type="hidden" name="state" value="{{.State}}">
 <input type="hidden" name="resource" value="{{.Resource}}">
 {{template "password" .}}
-<button class="primary">Allow</button>
+<button class="primary">{{t "Allow"}}</button>
 {{if .Passkeys}}{{template "use-passkey"}}{{end}}
 </form>
 {{template "forgot-help"}}{{end}}
 
 {{define "approve"}}{{template "head"}}
-<p>To: <strong>{{or .Name "Unnamed chat"}}</strong><br><code>{{.Draft.Chat}}</code></p>
+<p>{{t "To:"}} <strong>{{or .Name (t "Unnamed chat")}}</strong><br><code>{{.Draft.Chat}}</code></p>
 <pre>{{.Draft.Text}}</pre>
-{{range .Risks}}<p class="warn">{{.}}</p>{{end}}
+{{range .Risks}}<p class="warn">{{t .}}</p>{{end}}
 {{if eq .Draft.State "pending"}}
 <form method="post" action="/approve/{{.Draft.ID}}">
-<button class="primary" name="action" value="approve">Approve and send</button>
-<button name="action" value="reject">Reject</button>
+<button class="primary" name="action" value="approve">{{t "Approve and send"}}</button>
+<button name="action" value="reject">{{t "Reject"}}</button>
 </form>
-{{else}}<p>State: <strong>{{.Draft.State}}</strong></p>{{end}}{{end}}
+{{else}}<p>{{t "State:"}} <strong>{{t .Draft.State}}</strong></p>{{end}}{{end}}

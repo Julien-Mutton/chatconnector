@@ -37,9 +37,9 @@ public class ServerService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         NotificationManager manager = getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel("server", "Server", NotificationManager.IMPORTANCE_LOW));
-        manager.createNotificationChannel(new NotificationChannel("alerts", "Problems", NotificationManager.IMPORTANCE_HIGH));
-        Notification notification = notification("server").setContentTitle("ChatConnector is running").build();
+        manager.createNotificationChannel(new NotificationChannel("server", getString(R.string.server), NotificationManager.IMPORTANCE_LOW));
+        manager.createNotificationChannel(new NotificationChannel("alerts", getString(R.string.problems), NotificationManager.IMPORTANCE_HIGH));
+        Notification notification = notification("server").setContentTitle(getString(R.string.running)).build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, notification);
         if (awake == null) {

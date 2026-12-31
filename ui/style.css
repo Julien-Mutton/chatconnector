@@ -1,21 +1,21 @@
 :root {
   color-scheme: light dark;
-  --bg: #f4f4f6;
-  --side: #eaeaee;
+  --bg: #f2f7f4;
+  --side: #e6eeea;
   --card: #ffffff;
-  --raised: #f0f0f3;
-  --ink: #1b1b1f;
-  --muted: #5a5a63;
-  --line: #e1e1e6;
-  --control: #85858f;
-  --accent: #0e7a45;
+  --raised: #e9f1ec;
+  --ink: #0d1711;
+  --muted: #50605a;
+  --line: #dbe6e0;
+  --control: #74867d;
+  --accent: #0b7a43;
   --on-accent: #ffffff;
   --bad: #c0261c;
   --warn: #8f4a00;
   --mark: #ffe58a;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #131316; --side: #1a1a1e; --card: #1f1f24; --raised: #2c2c33; --ink: #f2f2f5; --muted: #a6a6b0; --line: #303037; --control: #777783; --accent: #34d17c; --on-accent: #07210f; --bad: #ff8f85; --warn: #ffbe6b; --mark: #665200 }
+  :root { --bg: #080d0a; --side: #0d1410; --card: #121b16; --raised: #1e2a23; --ink: #eef6f1; --muted: #a0b3a8; --line: #223028; --control: #6d8277; --accent: #3ddc84; --on-accent: #04200f; --bad: #ff8f85; --warn: #ffbe6b; --mark: #665200 }
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -157,7 +157,7 @@ label.item { margin: 0; font-weight: 400; cursor: pointer }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 
-/* The Android app: Material shapes, a bar at the bottom, sheets instead of boxes. Its colors come from the phone (MainActivity.java). */
+/* The Android app: Material shapes, a bar at the bottom, sheets instead of boxes. */
 .native { -webkit-tap-highlight-color: transparent; user-select: none }
 .native :is(input, code, pre) { user-select: text }
 .native body { display: block; font-size: 1rem }

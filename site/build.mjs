@@ -91,7 +91,7 @@ const page = t => {
 <section class="wide" id="setup">
   <h2>${t.setupTitle}</h2>
   <p>${t.setupLead}</p>
-  <ol class="steps">${each(t.steps, ([name, text, alt], i) => `<li><h3>${name}</h3><p>${text}</p><div class="phone">${img('step' + (i + 1), 780, 1560, alt)}</div></li>`)}</ol>
+  <ol class="steps">${each(t.steps, ([name, text, alt], i) => `<li><h3>${name}</h3><p>${text}</p><div class="phone">${img(`step${i + 1}-${t.shots}`, 780, 1560, alt)}</div></li>`)}</ol>
 </section>
 <section class="tint" id="download"><div class="wide">
   <h2>${t.downloadTitle}</h2>

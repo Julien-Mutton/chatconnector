@@ -17,6 +17,24 @@ let state, drawn, toastTimer, keptStep
 // Which small screen of a longer task is open: the address service, the way to link WhatsApp, the guide of an AI app.
 let view = {}
 
+// Portuguese, from the same file as language.go: exact texts, and phrases with {} for the parts that change.
+let words, phrases
+function tr(text) {
+  if (!words || typeof text !== 'string') return text
+  const [, before, core, after] = text.match(/^(\s*)([^]*?)(\s*)$/)
+  if (words[core]) return before + words[core] + after
+  const fits = phrases.find(p => p.english.test(core))
+  if (!fits) return text
+  const parts = core.match(fits.english).slice(1)
+  return before + fits.to.replace(/\{t?\}/g, slot => slot === '{t}' ? tr(parts.shift()) : parts.shift()) + after
+}
+async function usePortuguese() {
+  words = await (await fetch('pt.json')).json()
+  phrases = Object.keys(words).filter(k => k.includes('{}')).sort((a, b) => b.length - a.length)
+    .map(k => ({ english: new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replaceAll('{}', '([^]+?)') + '$'), to: words[k] }))
+  document.documentElement.lang = 'pt-BR'
+}
+
 // h('p.muted', 'text') builds an element. Text is never parsed as HTML.
 function h(spec, ...parts) {
   const [tag, ...classes] = spec.split('.')
@@ -24,23 +42,23 @@ function h(spec, ...parts) {
   if (classes.length) el.className = classes.join(' ')
   for (const part of parts.flat(Infinity)) {
     if (part == null || part === false) continue
-    if (part instanceof Node || typeof part !== 'object') el.append(part)
-    else for (const [k, v] of Object.entries(part)) k.startsWith('on') ? el.addEventListener(k.slice(2), v) : v != null && v !== false && el.setAttribute(k, v === true ? '' : v)
+    if (part instanceof Node || typeof part !== 'object') el.append(['code', 'b', 'i'].includes(tag) ? part : tr(part)) // b and i: names in other apps, which stay as they are
+    else for (const [k, v] of Object.entries(part)) k.startsWith('on') ? el.addEventListener(k.slice(2), v) : v != null && v !== false && el.setAttribute(k, v === true ? '' : ['aria-label', 'alt'].includes(k) ? tr(v) : v)
   }
   return el
 }
 
 function say(text) {
-  toast.textContent = text
+  toast.textContent = tr(text)
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { toast.textContent = '' }, 4000)
 }
 
 async function api(path, body) {
   const res = await fetch('/api/' + path, body && { method: 'POST', body: JSON.stringify(body) })
-  if (res.status === 403) throw new Error('This window lost its access. Close it and open ChatConnector again.')
+  if (res.status === 403) throw new Error(tr('This window lost its access. Close it and open ChatConnector again.'))
   const out = await res.json()
-  if (!res.ok) throw new Error(out.error)
+  if (!res.ok) throw new Error(tr(out.error))
   return body ? out.result : out
 }
 
@@ -48,7 +66,7 @@ async function api(path, body) {
 async function act(button, path, body, done) {
   const label = button.textContent
   button.disabled = true
-  button.textContent = 'Working…'
+  button.textContent = tr('Working…')
   try {
     const result = await api(path, body)
     if (typeof done === 'string') say(done)
@@ -71,8 +89,8 @@ const link = (label, href, kind = '') => h('a' + kind, label, { href, target: '_
 function copy(text) {
   return h('div.copy', h('code', text), h('button', 'Copy', { type: 'button', 'aria-label': 'Copy ' + text, onclick: async e => {
     await navigator.clipboard.writeText(text)
-    e.target.textContent = 'Copied'
-    setTimeout(() => { e.target.textContent = 'Copy' }, 2000)
+    e.target.textContent = tr('Copied')
+    setTimeout(() => { e.target.textContent = tr('Copy') }, 2000)
   } }))
 }
 
@@ -122,7 +140,7 @@ function passwordForm(saveLabel, extra, saved) {
   const error = h('p.error', { id: 'pw-error', role: 'alert' })
   const input = h('input', { id: 'pw-new', type: 'password', autocomplete: 'new-password', required: true, minlength: 12, 'aria-describedby': 'pw-hint pw-error', spellcheck: 'false' })
   const eye = h('button', 'Show', { type: 'button', 'aria-label': 'Show or hide the password', onclick: () => reveal(input.type === 'password') })
-  const reveal = on => { input.type = on ? 'text' : 'password'; eye.textContent = on ? 'Hide' : 'Show' }
+  const reveal = on => { input.type = on ? 'text' : 'password'; eye.textContent = tr(on ? 'Hide' : 'Show') }
   return h('form', { onsubmit: async e => {
     e.preventDefault()
     const failed = await act(e.submitter, 'password', { new: input.value }, 'Password saved')
@@ -338,8 +356,10 @@ const appList = () => h('section.card', Object.entries(guides).filter(([, g]) =>
     if (page() === 'connect') show({}) // the address stays the same, so nothing else would draw it
   })))
 
+const otherLanguage = (kind = '.quiet') => language === 'pt-BR' ? button('English', 'language', { language: 'en' }, '', kind) : button('Português', 'language', { language: 'pt' }, '', kind)
+
 const setup = {
-  password: () => screen('Choose a password', 'You need it to connect an AI app and to approve messages.', passwordForm('Continue')),
+  password: () => screen('Choose a password', 'You need it to connect an AI app and to approve messages.', passwordForm('Continue', otherLanguage())),
   address: addressStep,
   whatsapp: whatsappStep,
   allow: () => screen('Let it run in the background', 'Your AI apps can only reach your messages while ChatConnector is running. Android asks you to allow it.',
@@ -388,7 +408,7 @@ function home() {
     now === 'whatsapp' && state.whatsapp.error && h('p.error', { role: 'alert' }, state.whatsapp.error), !(offline && now === 'connect') && current]
   return [
     h('h1', offline ? 'Something needs your attention' : 'Your WhatsApp is connected'),
-    h('p.muted', `${state.whatsapp.messages.toLocaleString()} messages from ${state.whatsapp.chats} chats, kept on this ${here()}.`),
+    h('p.muted', `${state.whatsapp.messages.toLocaleString(language)} messages from ${state.whatsapp.chats} chats, kept on this ${here()}.`),
     line(), problems,
     state.update.available && h('p.notice.warn', `Version ${state.update.latest} is ready. `, h('a', 'Update in Settings', { href: '#settings/about' })),
     state.drafts.length > 0 && [h('p.group-title', 'Waiting for your approval'),
@@ -411,20 +431,20 @@ const guideStep = (...parts) => parts // title, text, picture
 const loginStep = () => guideStep('Log in to your own server', [
   h('p', 'A page of your ChatConnector opens. Check that the address starts with:'), copy(state.tunnel.url),
   h('p', 'Then enter your ChatConnector password and press ', h('strong', 'Allow'), '.'), does('Forgot password?', askPassword)],
-  shot('ChatConnector', 'Password', '*Your ChatConnector password', '*Allow'))
+  shot('ChatConnector', tr('Password'), '*' + tr('Your ChatConnector password'), '*' + tr('Allow')))
 const tryStep = where => guideStep('Try it', [h('p', where), copy('List my latest WhatsApp chats')])
 
 const guides = {
   Claude: { about: 'claude.ai and the Claude apps', steps: url => ['Works on every plan, on the web, desktop and phone. You do this once, on the web or desktop.',
     guideStep('Open Claude’s connectors', [h('p', link('Open claude.ai/customize/connectors', 'https://claude.ai/customize/connectors'))], shot('Connectors', '*Add')),
-    guideStep('Add a custom connector', [h('p', 'Press ', h('strong', 'Add'), ', then ', h('strong', 'Add custom connector'), '.')], shot('Add', 'Browse connectors', '*Add custom connector')),
+    guideStep('Add a custom connector', [h('p', 'Press ', h('b', 'Add'), ', then ', h('b', 'Add custom connector'), '.')], shot('Add', 'Browse connectors', '*Add custom connector')),
     guideStep('Paste your address', [h('p', 'Address:'), copy(url), h('p', 'If it asks for a name:'), copy('WhatsApp')], shot('Add custom connector', '*' + url, 'Continue')),
-    guideStep('Keep the rest as it is', [h('p', 'Leave the sign-in choice marked “Detected”. Leave client ID and secret empty. Press ', h('strong', 'Add'), ', then ', h('strong', 'Connect'), '.')], shot('Add custom connector', 'OAuth · Detected', 'Client ID (empty)', '*Add', '*Connect')),
+    guideStep('Keep the rest as it is', [h('p', 'Leave the sign-in choice marked “Detected”. Leave client ID and secret empty. Press ', h('b', 'Add'), ', then ', h('b', 'Connect'), '.')], shot('Add custom connector', 'OAuth · Detected', 'Client ID (empty)', '*Add', '*Connect')),
     loginStep(), tryStep('In a new Claude chat, ask:')] },
   ChatGPT: { about: 'Business, Enterprise and Edu plans', steps: url => ['Your ChatGPT plan must allow custom MCP servers. OpenAI’s help page names Business, Enterprise and Edu. Do this on the website, not in the phone app.',
-    guideStep('Open ChatGPT’s plugins', [h('p', link('Open chatgpt.com/plugins', 'https://chatgpt.com/plugins')), h('p', 'Press the plus button, then ', h('strong', 'Add custom MCP server'), '. If it is missing, your plan or workspace does not allow it.')], shot('Plugins', '*+', '*Add custom MCP server')),
+    guideStep('Open ChatGPT’s plugins', [h('p', link('Open chatgpt.com/plugins', 'https://chatgpt.com/plugins')), h('p', 'Press the plus button, then ', h('b', 'Add custom MCP server'), '. If it is missing, your plan or workspace does not allow it.')], shot('Plugins', '*+', '*Add custom MCP server')),
     guideStep('Fill in the form', [h('p', 'Name:'), copy('WhatsApp'), h('p', 'Description:'), copy('Read my WhatsApp and prepare messages for my approval'), h('p', 'MCP server URL:'), copy(url)], shot('Add custom MCP server', '*WhatsApp', '*Read my WhatsApp…', '*' + url)),
-    guideStep('Choose OAuth', [h('p', 'Under authentication choose ', h('strong', 'OAuth'), ' and leave client ID and secret empty. Accept the warning, then press ', h('strong', 'Create as a plugin'), '.')], shot('Authentication', '*OAuth', '*I understand and want to continue', '*Create as a plugin')),
+    guideStep('Choose OAuth', [h('p', 'Under authentication choose ', h('b', 'OAuth'), ' and leave client ID and secret empty. Accept the warning, then press ', h('b', 'Create as a plugin'), '.')], shot('Authentication', '*OAuth', '*I understand and want to continue', '*Create as a plugin')),
     loginStep(), tryStep('Start a new chat, type @, choose WhatsApp, and ask:')] },
   Gemini: { about: 'Gemini CLI, in the terminal', computer: true, steps: url => ['This is for Gemini CLI, Google’s Gemini for the terminal. Google does not document a way to add a custom server to the normal Gemini app.',
     guideStep('Add the server', [h('p', 'Paste this into a terminal:'), copy(`gemini mcp add --transport http whatsapp ${url}`)]),
@@ -435,8 +455,8 @@ const guides = {
     guideStep('Log in', [h('p', 'Start ', h('code', 'claude'), ', type this, choose whatsapp and then Authenticate:'), copy('/mcp')]),
     loginStep(), tryStep('Ask:')] },
   'Another app': { about: 'Any app that accepts an MCP server', steps: url => ['Any app that accepts a remote MCP server with OAuth can connect.',
-    guideStep('Add the server in your app', [h('p', 'Look for “MCP server”, “custom connector” or “remote server”, and paste:'), copy(url), h('p', 'If it asks for a type, choose Streamable HTTP. For sign-in choose OAuth. Leave client ID and secret empty.')], shot('Your app', '*' + url, '*Streamable HTTP', '*OAuth')),
-    guideStep('Allow the app here', [h('p', 'The first attempt is refused, because ChatConnector does not know the app yet. It then appears at the top of this page. Press Allow and connect again.')], shot('Connect', 'myapp.example wants to connect', '*Allow')),
+    guideStep('Add the server in your app', [h('p', 'Look for “MCP server”, “custom connector” or “remote server”, and paste:'), copy(url), h('p', 'If it asks for a type, choose Streamable HTTP. For sign-in choose OAuth. Leave client ID and secret empty.')], shot(tr('Your app'), '*' + url, '*Streamable HTTP', '*OAuth')),
+    guideStep('Allow the app here', [h('p', 'The first attempt is refused, because ChatConnector does not know the app yet. It then appears at the top of this page. Press Allow and connect again.')], shot(tr('Connect'), tr('myapp.example wants to connect'), '*' + tr('Allow'))),
     loginStep(), tryStep('Ask:')] },
 }
 const copyless = text => h('p', h('code', text))
@@ -477,7 +497,7 @@ const setSwitch = (path, said) => async e => {
   try { await api(path, { on: String(on) }); if (said) say(on ? said : 'Turned off') } catch (err) { say(err.message) }
   refresh()
 }
-const day = date => new Date(date).toLocaleDateString(undefined, { dateStyle: 'long' })
+const day = date => new Date(date).toLocaleDateString(language, { dateStyle: 'long' })
 
 // Each part of the settings: its name, icon, a short summary, and its lines.
 const sections = {
@@ -517,6 +537,7 @@ const sections = {
     return [
       item('Version ' + state.version, u.error || (u.available ? `Version ${u.latest} is ready` : u.latest ? 'Up to date' : state.version === 'dev' ? 'Test build, without updates' : 'Not checked yet'),
         state.version !== 'dev' && (u.available && state.mobile ? link('Download', u.download, '.button.primary') : u.available ? button('Update now', 'install-update', {}, 'Updated. Restarting…', '.primary') : button('Check', 'check-update', {}, 'Checked'))),
+      item('Language', language === 'pt-BR' ? 'Português' : 'English', otherLanguage('')),
       state.mobile && opens('Log', 'For finding a problem', 'log', '#log'),
       item('License', 'Free software under the GNU GPL 3, without warranty', link('Licenses', 'licenses.txt', '.button'), link('Source code', 'https://github.com/Julien-Mutton/chatconnector', '.button')),
       item('Restart', 'Takes a few seconds', button('Restart', 'restart', {}, 'Restarting…')),
@@ -545,7 +566,7 @@ function log() {
   const show = () => {
     const lines = text.split('\n').filter(l => !errorsOnly || /level=(ERROR|WARN)/.test(l))
     out.replaceChildren(...lines.map(l => h('div.' + (l.match(/level=(\w+)/)?.[1] || 'INFO'), l)))
-    if (!lines.length) out.textContent = 'No problems so far.'
+    if (!lines.length) out.textContent = tr('No problems so far.')
     out.scrollTop = out.scrollHeight
   }
   const load = async () => {
@@ -564,6 +585,13 @@ function log() {
 /* ---------- Frame ---------- */
 
 const pages = { home, connect, settings, log, service }
+// The language of the phone or computer, until the owner chooses one.
+const first = await api('state').catch(() => null)
+const language = (first?.settings.language || navigator.language).startsWith('pt') ? 'pt-BR' : 'en'
+if (language === 'pt-BR') await usePortuguese()
+const offlineNote = document.getElementById('offline')
+offlineNote.textContent = tr(offlineNote.textContent)
+
 const badge = h('span.badge', { hidden: true })
 document.querySelector('nav').append(...['home', 'connect', 'settings', !('androidApp' in window) && 'log'].filter(Boolean).map(name => h('a', icon(name), name[0].toUpperCase() + name.slice(1), name === 'connect' && badge, { href: '#' + name })))
 const page = () => {
@@ -618,6 +646,8 @@ async function refresh() {
   try {
     const fresh = await api('state')
     if (state && state.version !== fresh.version) return location.reload() // an update brought a new window
+    if (!fresh.settings.language) await api('language', { language: language.slice(0, 2) })
+    else if (fresh.settings.language !== language.slice(0, 2)) return location.reload()
     state = fresh
     followTailscale(state.tunnel.state)
     document.getElementById('offline').hidden = true
@@ -627,7 +657,7 @@ async function refresh() {
     const status = document.getElementById('status')
     const broken = state.problems.length > 0 || (wasSetUp() && now !== 'done' && now !== 'connect') || (state.whatsapp.linked && !state.whatsapp.online) || state.tunnel.state === 'error'
     status.className = 'dot ' + (broken ? 'broken' : now === 'done' || now === 'connect' ? 'ok' : '')
-    status.textContent = broken ? 'Needs attention' : now === 'done' || now === 'connect' ? 'Running' : 'Setup not finished'
+    status.textContent = tr(broken ? 'Needs attention' : now === 'done' || now === 'connect' ? 'Running' : 'Setup not finished')
     draw()
   } catch (err) {
     document.getElementById('offline').hidden = false

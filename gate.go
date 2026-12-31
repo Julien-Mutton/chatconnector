@@ -97,7 +97,7 @@ func (g *gate) sendCode(ctx context.Context) error {
 	g.codesSent = append(g.codesSent, time.Now())
 	g.code, g.codeTime, g.codeMisses = code, time.Now(), 0
 	g.mu.Unlock()
-	return g.send(ctx, "ChatConnector code: "+code+"\nIt confirms a change of your ChatConnector password or security settings and lasts 10 minutes. If you did not ask for it, somebody is using your ChatConnector app. Never share it.")
+	return g.send(ctx, tr("ChatConnector code: "+code+"\nIt confirms a change of your ChatConnector password or security settings and lasts 10 minutes. If you did not ask for it, somebody is using your ChatConnector app. Never share it."))
 }
 
 func (g *gate) confirmCode(given string) error {

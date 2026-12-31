@@ -34,12 +34,12 @@ async function create(form) {
   const made = await navigator.credentials.create({ publicKey })
   const device = navigator.userAgentData?.platform || /iPhone|iPad|Android|Mac|Windows|Linux/.exec(navigator.userAgent)?.[0] || 'Device'
   await ask('/passkeys/finish', { name: device, passkey: answer(made, ['clientDataJSON', 'attestationObject']) })
-  form.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Done. Next time, choose “Use a passkey” instead of typing the password. You can close this page.' }))
+  form.replaceChildren(Object.assign(document.createElement('p'), { textContent: error.dataset.done }))
 }
 
 if (!window.PublicKeyCredential) {
   button.disabled = true
-  error.textContent = 'This browser does not support passkeys.'
+  error.textContent = error.dataset.unsupported
   error.hidden = false
 }
 const run = async () => {
@@ -48,7 +48,7 @@ const run = async () => {
   try {
     await (button.dataset.does === 'create' ? create : login)(button.form)
   } catch (err) {
-    error.textContent = { NotAllowedError: 'Cancelled, or no passkey for this site on this device.', InvalidStateError: 'This device already has a passkey.' }[err.name] || err.message
+    error.textContent = { NotAllowedError: error.dataset.cancelled, InvalidStateError: error.dataset.exists }[err.name] || err.message
     error.hidden = false
   }
   button.disabled = false

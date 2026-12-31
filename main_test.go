@@ -325,6 +325,17 @@ func TestToolsReadAndNeverSend(t *testing.T) {
 	}
 }
 
+func TestHiddenTextIsRemoved(t *testing.T) {
+	f := newFixture(t)
+	res, _, err := f.reply("a\u200b\U000e0041b\nc", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := res.Content[0].(*mcp.TextContent).Text; !strings.Contains(text, `"ab\nc"`) {
+		t.Errorf("%q", text)
+	}
+}
+
 func TestSendingWithoutApproval(t *testing.T) {
 	f := newFixture(t)
 	if err := f.set.update(func(c *config) { c.AutoSend = true }); err != nil {
@@ -339,6 +350,9 @@ func TestSendingWithoutApproval(t *testing.T) {
 	}
 	if text, isErr := draft(friend, "pay at evil.example.com"); isErr || !strings.Contains(text, "/approve/") {
 		t.Error("a link from another chat did not wait for approval: " + text)
+	}
+	if text, isErr := f.call(s, "draft_message", map[string]any{"chat": friend, "text": "olá", "unsure": true}); isErr || !strings.Contains(text, "/approve/") {
+		t.Error("a doubtful message did not wait for approval: " + text)
 	}
 	if _, isErr := draft(stranger, "hi"); !isErr {
 		t.Error("sent to a chat the owner never wrote to")
@@ -954,5 +968,31 @@ func TestDataStaysInTheFolderWithTheOldName(t *testing.T) {
 	}
 	if dir, err := dataDir(); err != nil || filepath.Base(dir) != "whatsMCP" {
 		t.Fatal(dir, err)
+	}
+}
+
+func TestPortuguese(t *testing.T) {
+	portuguese.Store(true)
+	defer portuguese.Store(false)
+	for english, want := range map[string]string{
+		"Wrong password.": "Senha errada.",
+		"Resolved: WhatsApp is disconnected; still retrying. Open ChatConnector to reconnect. ": "Resolvido: O WhatsApp está desconectado. O ChatConnector continua tentando. Abra o app para reconectar.",
+		"The password needs at least 12 characters.":                                            "A senha precisa de pelo menos 12 caracteres.",
+		"Something nobody translated":                                                           "Something nobody translated",
+	} {
+		if got := tr(english); got != want {
+			t.Errorf("%q became %q", english, got)
+		}
+	}
+	exact, _ := words()
+	for _, m := range regexp.MustCompile(`\bt "([^"]+)"`).FindAllStringSubmatch(pagesHTML, -1) {
+		if exact[m[1]] == "" {
+			t.Errorf("pages.html: %q has no translation", m[1])
+		}
+	}
+	for english, to := range exact {
+		if strings.Count(english, "{}") != strings.Count(to, "{}")+strings.Count(to, "{t}") {
+			t.Errorf("%q does not have the same variable parts", english)
+		}
 	}
 }

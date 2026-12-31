@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
                 try {
                     startActivity(page);
                 } catch (ActivityNotFoundException e) {
-                    Toast.makeText(MainActivity.this, "No browser is installed", Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this, R.string.no_browser, Toast.LENGTH_LONG).show();
                 }
                 return true;
             }
@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 // Android's web view refuses the page's own copy function.
-                view.evaluateJavascript("navigator.clipboard.writeText = async text => androidApp.copy(text);" + colors(dark), null);
+                view.evaluateJavascript("navigator.clipboard.writeText = async text => androidApp.copy(text);", null);
                 loading.setVisibility(View.GONE);
             }
 
@@ -83,10 +83,11 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        int background = color(dark ? "system_neutral1_900" : "system_neutral1_50", dark ? 0xff131316 : 0xfff4f4f6);
+        // The same colors as --bg and --side in style.css.
+        int background = dark ? 0xff080d0a : 0xfff2f7f4;
         window.setBackgroundColor(background);
         getWindow().setStatusBarColor(background);
-        getWindow().setNavigationBarColor(color(dark ? "system_neutral2_800" : "system_neutral2_100", dark ? 0xff1a1a1e : 0xffeaeaee));
+        getWindow().setNavigationBarColor(dark ? 0xff0d1410 : 0xffe6eeea);
         if (!dark) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         loading = new ProgressBar(this);
         FrameLayout screen = new FrameLayout(this);
@@ -127,7 +128,7 @@ public class MainActivity extends Activity {
                     }
                     Thread.sleep(500);
                 }
-                runOnUiThread(() -> Toast.makeText(this, "The server did not start. Close the app and open it again.", Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> Toast.makeText(this, R.string.not_started, Toast.LENGTH_LONG).show());
             } catch (IOException | InterruptedException e) {
                 Log.e("ChatConnector", "window not opened", e);
             }
@@ -149,27 +150,6 @@ public class MainActivity extends Activity {
 
     private void askForBattery() {
         startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
-    }
-
-    /** A color of the phone's own palette, which follows the wallpaper since Android 12. */
-    private int color(String name, int before12) {
-        int id = Build.VERSION.SDK_INT >= 31 ? getResources().getIdentifier(name, "color", "android") : 0;
-        return id == 0 ? before12 : getColor(id);
-    }
-
-    private String colors(boolean dark) {
-        if (Build.VERSION.SDK_INT < 31) return "";
-        StringBuilder script = new StringBuilder();
-        for (String[] c : new String[][] { // name in style.css, light, dark
-            {"bg", "neutral1_50", "neutral1_900"}, {"side", "neutral2_100", "neutral2_800"}, {"card", "neutral1_10", "neutral1_800"},
-            {"raised", "neutral2_100", "neutral2_700"}, {"line", "neutral2_200", "neutral2_700"}, {"ink", "neutral1_900", "neutral1_50"},
-            {"muted", "neutral2_700", "neutral2_200"}, {"control", "neutral2_500", "neutral2_400"},
-            {"accent", "accent1_600", "accent1_200"}, {"on-accent", "accent1_0", "accent1_800"},
-        }) {
-            script.append(String.format("document.documentElement.style.setProperty('--%s', '#%06x');", c[0],
-                color("system_" + c[dark ? 2 : 1], 0) & 0xffffff));
-        }
-        return script.toString();
     }
 
     private class App {
