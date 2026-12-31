@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -70,6 +71,15 @@ public class MainActivity extends Activity {
                 // Android's web view refuses the page's own copy function.
                 view.evaluateJavascript("navigator.clipboard.writeText = async text => androidApp.copy(text);" + colors(dark), null);
                 loading.setVisibility(View.GONE);
+            }
+
+            /** Android ends the page's process when memory is short. Unhandled, that would end the server too. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                Log.e("whatsMCP", "page ended, crashed: " + detail.didCrash());
+                if (detail.didCrash()) finish(); // opening it again could crash again without end
+                else recreate();
+                return true;
             }
         });
         int background = color(dark ? "system_neutral1_900" : "system_neutral1_50", dark ? 0xff131316 : 0xfff4f4f6);
