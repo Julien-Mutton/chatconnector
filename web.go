@@ -4,14 +4,12 @@ import (
 	"context"
 	"database/sql"
 	_ "embed"
-	"encoding/base64"
 	"errors"
 	"html/template"
 	"log/slog"
+	"maps"
 	"net/http"
 	"regexp"
-
-	"rsc.io/qr"
 )
 
 //go:embed pages.html
@@ -24,10 +22,49 @@ var (
 
 const sessionCookie = "__Host-session"
 
+// app is the public site: the MCP endpoint, its login and the approval page.
+type app struct {
+	publicURL string
+	set       *settings
+	store     *messageStore
+	health    *health
+	wa        messenger
+	blocked   *blockedCallbacks
+}
+
+// messenger is the part of WhatsApp the public site needs; tests replace it.
+type messenger interface {
+	Paired() bool
+	Online() bool
+	Send(ctx context.Context, chat, text string) error
+	Contacts(ctx context.Context) (map[string]string, error)
+}
+
+func chatNames(ctx context.Context, wa messenger, store *messageStore) (map[string]string, error) {
+	names, err := wa.Contacts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	groups, err := store.groupNames(ctx)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(names, groups)
+	return names, nil
+}
+
+func (a *app) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/mcp", a.mcpHandler())
+	a.oauthRoutes(mux)
+	a.webRoutes(mux)
+	return http.MaxBytesHandler(http.NewCrossOriginProtection().Handler(mux), 1<<20)
+}
+
 func render(w http.ResponseWriter, status int, page string, data any) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'")
 	h.Set("Referrer-Policy", "same-origin")
 	h.Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
@@ -46,9 +83,9 @@ func (a *app) webRoutes(mux *http.ServeMux) {
 		render(w, http.StatusOK, "login", map[string]string{"Next": r.FormValue("next")})
 	})
 	mux.HandleFunc("POST /login", a.login)
-	mux.HandleFunc("GET /{$}", a.loggedIn(a.home))
-	mux.HandleFunc("GET /link", a.loggedIn(a.link))
-	mux.HandleFunc("POST /pair", a.loggedIn(a.pair))
+	mux.HandleFunc("GET /{$}", a.loggedIn(func(w http.ResponseWriter, _ *http.Request) {
+		render(w, http.StatusOK, "message", "whatsMCP is running. Messages waiting for approval open from the link your AI app shows, or from the app window.")
+	}))
 	mux.HandleFunc("GET /approve/{id}", a.loggedIn(a.approvePage))
 	mux.HandleFunc("POST /approve/{id}", a.loggedIn(a.approve))
 }
@@ -58,7 +95,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	if !nextPath.MatchString(next) {
 		next = "/"
 	}
-	if !a.passwordOK(r.PostFormValue("password")) {
+	if !a.set.passwordOK(r.PostFormValue("password")) {
 		render(w, http.StatusUnauthorized, "login", map[string]string{"Next": next, "Error": "Wrong password."})
 		return
 	}
@@ -91,49 +128,6 @@ func (a *app) loggedIn(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (a *app) home(w http.ResponseWriter, r *http.Request) {
-	messages, chats, err := a.store.count(r.Context())
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	render(w, http.StatusOK, "home", map[string]any{
-		"Paired": a.wa.Paired(), "Online": a.wa.Online(), "Problems": a.health.list(), "MCP": a.publicURL + "/mcp",
-		"Messages": messages, "Chats": chats,
-	})
-}
-
-func (a *app) link(w http.ResponseWriter, r *http.Request) {
-	if a.wa.Paired() {
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-		return
-	}
-	text, err := a.wa.QR()
-	if err != nil {
-		render(w, http.StatusBadGateway, "message", "Could not get a QR code: "+err.Error()+". Reload to try again.")
-		return
-	}
-	code, err := qr.Encode(text, qr.L)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	w.Header().Set("Refresh", "5") // follows the changing code, and leaves for the start page once linked
-	render(w, http.StatusOK, "link", map[string]any{
-		"Image": template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG())),
-		"Error": a.wa.LastError(),
-	})
-}
-
-func (a *app) pair(w http.ResponseWriter, r *http.Request) {
-	code, err := a.wa.Pair(r.Context(), r.PostFormValue("phone"))
-	if err != nil {
-		render(w, http.StatusBadGateway, "message", "Could not get a code: "+err.Error())
-		return
-	}
-	render(w, http.StatusOK, "code", code)
-}
-
 func (a *app) approvePage(w http.ResponseWriter, r *http.Request) {
 	d, err := a.store.draft(r.Context(), r.PathValue("id"))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -149,7 +143,7 @@ func (a *app) approvePage(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	names, err := a.names(r.Context())
+	names, err := chatNames(r.Context(), a.wa, a.store)
 	if err != nil {
 		serverError(w, err)
 		return

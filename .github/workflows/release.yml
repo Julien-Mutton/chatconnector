@@ -1,0 +1,49 @@
+# Push a tag such as v1.2.0 to publish a version. Installed apps then offer it as an update.
+name: Release
+on:
+  push: { tags: ["v*"] }
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-latest # the only system that can assemble the Mac app; Go builds the others from here
+    env: { CGO_ENABLED: "0" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go test ./...
+      - name: Build
+        run: |
+          mkdir dist
+          build() { GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME ${4:-}" -o "$3" .; }
+          go run github.com/tc-hib/go-winres@v0.3.3 simply --icon packaging/icon.png --manifest gui --product-name whatsMCP --file-description whatsMCP --arch amd64
+          build windows amd64 dist/whatsMCP-windows.exe "-H=windowsgui"
+          rm -f ./*.syso
+          build linux amd64 dist/whatsMCP-linux-amd64
+          build linux arm64 dist/whatsMCP-linux-arm64
+          build darwin amd64 mac-amd64
+          build darwin arm64 mac-arm64
+          lipo -create -output dist/whatsMCP-macos mac-amd64 mac-arm64
+          codesign --force -s - dist/whatsMCP-macos
+      - name: Assemble the Mac app
+        run: |
+          mkdir -p whatsMCP.app/Contents/MacOS whatsMCP.app/Contents/Resources icon.iconset
+          for size in 16 32 128 256 512; do
+            sips -z $size $size packaging/icon.png --out icon.iconset/icon_${size}x${size}.png >/dev/null
+            sips -z $((size*2)) $((size*2)) packaging/icon.png --out icon.iconset/icon_${size}x${size}@2x.png >/dev/null
+          done
+          iconutil -c icns icon.iconset -o whatsMCP.app/Contents/Resources/icon.icns
+          cp packaging/Info.plist whatsMCP.app/Contents/
+          cp dist/whatsMCP-macos whatsMCP.app/Contents/MacOS/whatsMCP
+          codesign --force -s - whatsMCP.app
+          ditto -c -k --keepParent whatsMCP.app dist/whatsMCP-macos.zip
+      - name: The Mac app opens, also after an update replaced its program
+        run: |
+          works() { open whatsMCP.app; for _ in $(seq 30); do whatsMCP.app/Contents/MacOS/whatsMCP --link >/dev/null 2>&1 && return; sleep 1; done; exit 1; }
+          works
+          pkill whatsMCP; sleep 3
+          cp dist/whatsMCP-macos new && mv new whatsMCP.app/Contents/MacOS/whatsMCP
+          works
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }

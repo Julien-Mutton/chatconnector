@@ -16,7 +16,6 @@ import (
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
-	waLog "go.mau.fi/whatsmeow/util/log"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -36,7 +35,7 @@ func newWhatsapp(ctx context.Context, dir string, s *messageStore, h *health, re
 	if err != nil {
 		return nil, err
 	}
-	log := waLog.Stdout("whatsmeow", "INFO", false)
+	log := waLogger{"whatsapp"}
 	container := sqlstore.NewWithDB(db, "sqlite", log)
 	if err := container.Upgrade(ctx); err != nil {
 		return nil, err
@@ -154,6 +153,14 @@ func (w *whatsapp) Send(ctx context.Context, chat, text string) error {
 		slog.Error("sent message not saved", "err", err)
 	}
 	return nil
+}
+
+// Unlink removes this app from the phone's list of linked devices. Saved messages stay.
+func (w *whatsapp) Unlink(ctx context.Context) error {
+	if !w.Paired() {
+		return errors.New("WhatsApp is not linked")
+	}
+	return w.client.Logout(ctx)
 }
 
 // Contacts maps chat ids to the name in the owner's address book, or else the name the contact chose.

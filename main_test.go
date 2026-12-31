@@ -6,11 +6,14 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -41,11 +44,8 @@ type fakeWhatsapp struct {
 	sent     []string
 }
 
-func (f *fakeWhatsapp) Paired() bool                                 { return !f.unlinked }
-func (f *fakeWhatsapp) QR() (string, error)                          { return "2@test", nil }
-func (f *fakeWhatsapp) Online() bool                                 { return !f.offline }
-func (f *fakeWhatsapp) LastError() string                            { return "" }
-func (f *fakeWhatsapp) Pair(context.Context, string) (string, error) { return "ABCD-EFGH", nil }
+func (f *fakeWhatsapp) Paired() bool { return !f.unlinked }
+func (f *fakeWhatsapp) Online() bool { return !f.offline }
 func (f *fakeWhatsapp) Contacts(context.Context) (map[string]string, error) {
 	return map[string]string{friend: "Ana"}, nil
 }
@@ -68,7 +68,14 @@ func newFixture(t *testing.T) *fixture {
 	}
 	t.Cleanup(func() { s.db.Close() })
 	wa := &fakeWhatsapp{}
-	a := &app{password: testPassword, store: s, health: newHealth(""), wa: wa}
+	set, err := openSettings(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.setPassword(testPassword); err != nil {
+		t.Fatal(err)
+	}
+	a := &app{set: set, store: s, health: newHealth(func() string { return "" }), wa: wa, blocked: &blockedCallbacks{}}
 	// TLS, because the session cookie is Secure.
 	server := httptest.NewUnstartedServer(nil)
 	server.StartTLS()
@@ -240,7 +247,9 @@ func TestOAuthTokens(t *testing.T) {
 	if _, err := f.verifyAccess(t.Context(), access, nil); err != nil {
 		t.Error(err)
 	}
-	f.password = "another password entirely"
+	if err := f.set.setPassword("another password entirely"); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := f.verifyAccess(t.Context(), access, nil); err == nil {
 		t.Error("changing the password did not revoke tokens")
 	}
@@ -277,7 +286,7 @@ func TestRedirectAllowlist(t *testing.T) {
 		"http://localhost.evil.example/":                        false,
 		"javascript:alert(1)":                                   false,
 	} {
-		if got := redirectAllowed(uri); got != want {
+		if got := knownCallback(uri); got != want {
 			t.Errorf("%s: %v", uri, got)
 		}
 	}
@@ -414,7 +423,7 @@ func TestHealthAlertsOncePerProblem(t *testing.T) {
 		alerts <- string(body)
 	}))
 	defer server.Close()
-	h := newHealth(server.URL)
+	h := newHealth(func() string { return server.URL })
 	h.clear("disk")
 	h.set("disk", "low")
 	h.set("disk", "low")
@@ -498,21 +507,157 @@ func TestSaveMessage(t *testing.T) {
 	}
 }
 
-func TestLinkPage(t *testing.T) {
+func TestUnknownAppNeedsTheOwner(t *testing.T) {
 	f := newFixture(t)
-	f.wa.unlinked = true
-	if resp, _ := f.get("/link"); resp.StatusCode != 303 {
-		t.Fatal("the QR code is visible without login")
+	callback := "https://newapp.example/callback"
+	if resp, _ := f.post("/authorize", authorizeForm(callback)); resp.StatusCode != 400 {
+		t.Fatalf("unknown app accepted: %s", resp.Status)
 	}
-	f.login()
-	if resp, body := f.get("/link"); resp.Header.Get("Refresh") == "" || !strings.Contains(body, `src="data:image/png;base64,`) {
-		t.Error(body)
+	s := &service{set: f.set, blocked: f.blocked}
+	if _, err := s.allowCallbackAction(t.Context(), map[string]string{"uri": "https://never-asked.example"}); err == nil {
+		t.Error("allowed an app that never asked")
 	}
-	if _, body := f.get("/"); !strings.Contains(body, "Show QR code") || !strings.Contains(body, f.publicURL+"/mcp") || !strings.Contains(body, "3 messages from 2 chats") {
-		t.Error(body)
+	if _, err := s.allowCallbackAction(t.Context(), map[string]string{"uri": callback}); err != nil {
+		t.Fatal(err)
 	}
-	f.wa.unlinked = false
-	if resp, _ := f.get("/link"); resp.Header.Get("Location") != "/" {
-		t.Error("the QR page stays open after linking")
+	if resp, _ := f.post("/authorize", authorizeForm(callback)); resp.StatusCode != 302 {
+		t.Errorf("allowed app refused: %s", resp.Status)
+	}
+	if resp, _ := f.post("/authorize", authorizeForm(callback+"/other")); resp.StatusCode != 400 {
+		t.Errorf("only the exact address may pass: %s", resp.Status)
+	}
+}
+
+func TestSettingsSurviveRestartWithoutThePassword(t *testing.T) {
+	dir := t.TempDir()
+	s, err := openSettings(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.passwordOK("") {
+		t.Error("no password was set, yet an empty one works")
+	}
+	if err := s.setPassword("short"); err == nil {
+		t.Error("short password accepted")
+	}
+	if err := s.setPassword(testPassword); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := os.ReadFile(s.path); strings.Contains(string(body), testPassword) {
+		t.Error("the password is stored in clear text")
+	}
+	if s, err = openSettings(dir); err != nil || !s.passwordOK(testPassword) || s.passwordOK("wrong") {
+		t.Error("password check is wrong after a restart", err)
+	}
+}
+
+// windowFixture serves the app window the way the real one is served.
+func windowFixture(t *testing.T) (*service, func(method, path string, change func(*http.Request)) *http.Response) {
+	f := newFixture(t)
+	s := &service{key: "secret", set: f.set, store: f.store, health: f.health, blocked: f.blocked, exit: make(chan int, 1)}
+	handler := s.adminRoutes()
+	return s, func(method, path string, change func(*http.Request)) *http.Response {
+		r := httptest.NewRequest(method, "http://"+adminAddr+path, strings.NewReader(`{"current":"wrong","new":"a new long password"}`))
+		if change != nil {
+			change(r)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w.Result()
+	}
+}
+
+func TestWindowAccess(t *testing.T) {
+	s, do := windowFixture(t)
+	withCookie := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: adminCookie, Value: "secret"}) }
+	status := func(method, path string, change func(*http.Request)) int { return do(method, path, change).StatusCode }
+
+	if status("GET", "/", nil) != 403 || status("GET", "/api/log", nil) != 403 || status("POST", "/ticket", nil) != 403 {
+		t.Error("the window opens without the key")
+	}
+	if status("GET", "/", withCookie) != 200 || status("GET", "/app.js", withCookie) != 200 {
+		t.Error("the window does not open with the key")
+	}
+	if status("GET", "/", func(r *http.Request) { withCookie(r); r.Host = "evil.example:47321" }) != 403 {
+		t.Error("another host name is accepted")
+	}
+	if status("POST", "/api/quit", func(r *http.Request) { withCookie(r); r.Header.Set("Sec-Fetch-Site", "cross-site") }) != 403 {
+		t.Error("another website can press buttons")
+	}
+	if status("POST", "/api/password", withCookie) != 422 || !s.set.passwordOK(testPassword) {
+		t.Error("the password changed without the current one")
+	}
+
+	ticket := s.tickets.issue()
+	if len(do("GET", "/open?ticket="+ticket, nil).Cookies()) != 1 {
+		t.Error("a ticket does not open the window")
+	}
+	if len(do("GET", "/open?ticket="+ticket, nil).Cookies()) != 0 {
+		t.Error("a ticket works twice")
+	}
+	if status("POST", "/api/restart", withCookie) != 200 || <-s.exit != exitRestart {
+		t.Error("restart does not restart")
+	}
+}
+
+func TestDisconnectApp(t *testing.T) {
+	f := newFixture(t)
+	_, access, _ := f.tokens(codeForm(f.code()))
+	apps, err := f.store.connectedApps(t.Context())
+	if err != nil || len(apps) != 1 || apps[0].Host != "claude.ai" {
+		t.Fatal(apps, err)
+	}
+	if err := f.store.disconnectApp(t.Context(), apps[0].Client); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.verifyAccess(t.Context(), access, nil); err == nil {
+		t.Error("a disconnected app still has access")
+	}
+}
+
+func TestUpdate(t *testing.T) {
+	program := []byte("new program")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write(program) }))
+	defer server.Close()
+	defer func(v string) { version = v }(version)
+	version = "v1.0.0"
+	exe := filepath.Join(t.TempDir(), "whatsMCP")
+	if err := os.WriteFile(exe, []byte("old program"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	offer := func(tag, digest string) *updater {
+		u := &updater{}
+		body := fmt.Sprintf(`{"tag_name":%q,"assets":[{"name":%q,"browser_download_url":%q,"digest":%q}]}`, tag, assetName(), server.URL, digest)
+		if err := json.Unmarshal([]byte(body), &u.latest); err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	content := func() string { b, _ := os.ReadFile(exe); return string(b) }
+	good := fmt.Sprintf("sha256:%x", sha256.Sum256(program))
+	for name, u := range map[string]*updater{
+		"same version": offer("v1.0.0", good), "older version": offer("v0.9.0", good),
+		"wrong checksum": offer("v1.1.0", "sha256:00"), "no checksum": offer("v1.1.0", ""),
+	} {
+		if err := u.install(t.Context(), exe); err == nil || content() != "old program" {
+			t.Errorf("%s was installed", name)
+		}
+	}
+	if err := offer("v1.10.0", good).install(t.Context(), exe); err != nil || content() != "new program" {
+		t.Error(err, content())
+	}
+}
+
+func TestLogStaysSmall(t *testing.T) {
+	l := &logFile{path: filepath.Join(t.TempDir(), "log")}
+	for range 5 {
+		l.Write([]byte(strings.Repeat("x", maxLogSize/2+1) + "\n"))
+	}
+	l.Write([]byte("last\n"))
+	if text, err := l.tail(1); err != nil || text != "last" {
+		t.Error(text, err)
+	}
+	if info, _ := os.Stat(l.path); info.Size() > 2*maxLogSize {
+		t.Error("the log grows without limit")
 	}
 }

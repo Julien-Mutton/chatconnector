@@ -63,6 +63,26 @@ func (s *messageStore) draft(ctx context.Context, id string) (d draft, err error
 	return
 }
 
+func (s *messageStore) pendingDrafts(ctx context.Context) ([]draft, error) {
+	if err := s.expireDrafts(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, chat, text, state FROM drafts WHERE state = 'pending' ORDER BY created DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []draft
+	for rows.Next() {
+		var d draft
+		if err := rows.Scan(&d.ID, &d.Chat, &d.Text, &d.State); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
 func (s *messageStore) expireDrafts(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE drafts SET state = 'expired' WHERE state = 'pending' AND created < ?`, time.Now().Add(-draftTTL).Unix())
 	return err

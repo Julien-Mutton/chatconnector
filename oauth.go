@@ -5,7 +5,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
@@ -13,6 +12,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,9 +36,9 @@ type grant struct {
 
 func randomToken() string { return rand.Text() }
 
-// hash is keyed with the password, so changing the password revokes every token.
+// hash is keyed with the password hash, so changing the password revokes every token.
 func (a *app) hash(token string) string {
-	mac := hmac.New(sha256.New, []byte(a.password))
+	mac := hmac.New(sha256.New, []byte(a.set.get().PasswordHash))
 	mac.Write([]byte(token))
 	return hex.EncodeToString(mac.Sum(nil))
 }
@@ -48,6 +48,43 @@ func (a *app) issue(ctx context.Context, g grant, ttl time.Duration) (string, er
 	_, err := a.store.db.ExecContext(ctx, `INSERT INTO tokens VALUES (?, ?, ?, ?, ?, ?)`,
 		a.hash(token), g.kind, g.client, g.redirect, g.challenge, time.Now().Add(ttl).Unix())
 	return token, err
+}
+
+type connectedApp struct {
+	Client string `json:"client"`
+	Host   string `json:"host"`
+}
+
+// connectedApps lists the logins that can still be renewed, one per app.
+func (s *messageStore) connectedApps(ctx context.Context) ([]connectedApp, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT client, redirect FROM tokens WHERE kind = 'refresh' AND expires > ? GROUP BY client ORDER BY max(expires) DESC`, time.Now().Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	apps := []connectedApp{}
+	for rows.Next() {
+		var app connectedApp
+		var redirect string
+		if err := rows.Scan(&app.Client, &redirect); err != nil {
+			return nil, err
+		}
+		if u, err := url.Parse(redirect); err == nil {
+			app.Host = u.Hostname()
+		}
+		apps = append(apps, app)
+	}
+	return apps, rows.Err()
+}
+
+func (s *messageStore) disconnectApp(ctx context.Context, client string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM tokens WHERE client = ? AND client <> ''`, client)
+	return err
+}
+
+func (s *messageStore) disconnectAll(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM tokens`)
+	return err
 }
 
 func (a *app) lookup(ctx context.Context, kind, token string) (grant, error) {
@@ -73,17 +110,17 @@ func (s *messageStore) purge() error {
 	return err
 }
 
-func (a *app) passwordOK(given string) bool {
-	if subtle.ConstantTimeCompare([]byte(a.hash(given)), []byte(a.hash(a.password))) == 1 {
+// callbackAllowed accepts the known apps and the ones the owner allowed. Registration is open to
+// the internet: any other callback would let a stranger's link collect the owner's login.
+func (a *app) callbackAllowed(uri string) bool {
+	if knownCallback(uri) || slices.Contains(a.set.get().Callbacks, uri) {
 		return true
 	}
-	time.Sleep(time.Second)
+	a.blocked.add(uri)
 	return false
 }
 
-// redirectAllowed is a fixed list because registration is open to the internet:
-// any other callback would let a stranger's link collect the owner's login.
-func redirectAllowed(raw string) bool {
+func knownCallback(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil || u.User != nil || u.Fragment != "" {
 		return false
@@ -145,8 +182,8 @@ func (a *app) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, uri := range req.RedirectURIs {
-		if !redirectAllowed(uri) {
-			oauthError(w, "invalid_redirect_uri", "this server does not accept the callback "+uri)
+		if !a.callbackAllowed(uri) {
+			oauthError(w, "invalid_redirect_uri", "this app is not allowed yet; allow it in the whatsMCP window under Connect: "+uri)
 			return
 		}
 	}
@@ -175,8 +212,8 @@ func (a *app) parseAuthorize(r *http.Request) (authorizeRequest, error) {
 		Resource:  r.FormValue("resource"),
 	}
 	switch {
-	case !redirectAllowed(q.Redirect):
-		return q, errors.New("This app's callback address is not on the allowed list.")
+	case !a.callbackAllowed(q.Redirect):
+		return q, errors.New("This app is not allowed yet. Open whatsMCP on your computer, allow it under Connect, and try again.")
 	case q.Client == "" || r.FormValue("response_type") != "code":
 		return q, errors.New("The sign-in request is incomplete.")
 	case q.Challenge == "" || r.FormValue("code_challenge_method") != "S256":
@@ -212,7 +249,7 @@ func (a *app) authorize(w http.ResponseWriter, r *http.Request) {
 		render(w, http.StatusBadRequest, "message", err.Error())
 		return
 	}
-	if !a.passwordOK(r.PostFormValue("password")) {
+	if !a.set.passwordOK(r.PostFormValue("password")) {
 		q.Error = "Wrong password."
 		render(w, http.StatusUnauthorized, "authorize", q)
 		return
@@ -265,12 +302,12 @@ func (a *app) token(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	access, err := a.issue(r.Context(), grant{kind: "access", client: g.client}, accessTTL)
+	access, err := a.issue(r.Context(), grant{kind: "access", client: g.client, redirect: g.redirect}, accessTTL)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
-	refresh, err := a.issue(r.Context(), grant{kind: "refresh", client: g.client}, refreshTTL)
+	refresh, err := a.issue(r.Context(), grant{kind: "refresh", client: g.client, redirect: g.redirect}, refreshTTL)
 	if err != nil {
 		serverError(w, err)
 		return

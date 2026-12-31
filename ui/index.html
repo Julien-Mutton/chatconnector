@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>whatsMCP</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<header>
+  <img src="icon.svg" alt="" width="28" height="28">
+  <strong>whatsMCP</strong>
+  <nav aria-label="Main">
+    <a href="#home">Home</a>
+    <a href="#connect">Connect<span id="blocked-badge" class="badge" hidden></span></a>
+    <a href="#settings">Settings</a>
+    <a href="#log">Log</a>
+  </nav>
+</header>
+<p id="offline" class="notice bad" role="alert" hidden>whatsMCP is not running. If you restarted it, this window reconnects by itself. Otherwise, open the app again.</p>
+<main tabindex="-1"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

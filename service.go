@@ -1,0 +1,120 @@
+package main
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"os"
+	"time"
+)
+
+// service is everything that runs while the app is on.
+type service struct {
+	dir, exe string
+	key      string // proves to the window server that a request comes from this user's app
+	log      *logFile
+	set      *settings
+	store    *messageStore
+	health   *health
+	whatsapp *whatsapp
+	tunnel   tunnel
+	updates  updater
+	blocked  *blockedCallbacks
+	tickets  tickets
+	exit     chan int
+}
+
+func newService(ctx context.Context, dir string, log *logFile) (*service, error) {
+	s := &service{dir: dir, log: log, exit: make(chan int, 1), blocked: &blockedCallbacks{}}
+	var err error
+	if s.exe, err = os.Executable(); err != nil {
+		return nil, err
+	}
+	if s.set, err = openSettings(dir); err != nil {
+		return nil, err
+	}
+	if s.store, err = openStore(dir); err != nil {
+		return nil, err
+	}
+	s.health = newHealth(func() string { return s.set.get().NtfyURL })
+	if s.whatsapp, err = newWhatsapp(ctx, dir, s.store, s.health, func() { s.stop(exitRestart) }); err != nil {
+		return nil, err
+	}
+	if s.key, err = writeKey(dir); err != nil {
+		return nil, err
+	}
+	if autostartEnabled() { // the program may have been moved since
+		if err := setAutostart(true, s.exe); err != nil {
+			slog.Error("start with the computer not refreshed", "err", err)
+		}
+	}
+	return s, nil
+}
+
+func (s *service) stop(code int) {
+	select {
+	case s.exit <- code:
+	default:
+	}
+}
+
+// runTunnel waits for a password: nothing goes online without one.
+func (s *service) runTunnel(ctx context.Context) {
+	for s.set.get().PasswordHash == "" {
+		if pause(ctx, time.Second); ctx.Err() != nil {
+			return
+		}
+	}
+	s.tunnel.run(ctx, s.dir, s.health, func(publicURL string) http.Handler {
+		return (&app{publicURL: publicURL, set: s.set, store: s.store, health: s.health, wa: s.whatsapp, blocked: s.blocked}).routes()
+	})
+}
+
+// watch checks everything once a minute. It restarts the server when WhatsApp stays
+// down so long that the library's own reconnect loop has evidently given up.
+func (s *service) watch(ctx context.Context) {
+	lastOnline, publicFails, lastUpdateCheck := time.Now(), 0, time.Time{}
+	for ; ctx.Err() == nil; pause(ctx, time.Minute) {
+		if free, err := freeDisk(s.dir); err != nil {
+			s.health.set("disk", "Cannot read disk usage: "+err.Error())
+		} else if free < minFreeDisk {
+			s.health.set("disk", "Less than 1 GB of disk space left. New messages will stop being saved when it runs out")
+		} else {
+			s.health.clear("disk")
+		}
+
+		switch {
+		case !s.whatsapp.Paired():
+			lastOnline = time.Now()
+			s.health.clear("whatsapp") // the window and every AI reply already say it is not linked
+		case s.whatsapp.Online():
+			lastOnline = time.Now()
+			s.health.clear("whatsapp")
+		case time.Since(lastOnline) > restartAfter:
+			s.stop(exitRestart)
+		case time.Since(lastOnline) > alertAfter:
+			s.health.set("whatsapp", "WhatsApp is disconnected; still retrying. "+s.whatsapp.LastError())
+		}
+
+		// Only an address that was online once can break; before that it is still being set up.
+		if t := s.tunnel.get(); t.URL == "" || publicReachable(t.URL) {
+			publicFails = 0
+			s.health.clear("public")
+		} else if publicFails++; publicFails >= maxPublicFails {
+			s.health.set("public", "AI apps cannot reach "+t.URL+". "+t.Error)
+		}
+
+		if err := s.store.purge(); err != nil {
+			s.health.set("db", "The message database is failing: "+err.Error())
+		} else {
+			s.health.clear("db")
+		}
+
+		if version != "dev" && time.Since(lastUpdateCheck) > 24*time.Hour {
+			lastUpdateCheck = time.Now()
+			if err := s.updates.check(ctx); err != nil {
+				slog.Warn("update check failed", "err", err)
+			}
+		}
+	}
+}

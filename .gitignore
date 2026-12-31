@@ -1,3 +1,4 @@
-.env
 /whatsmcp
-backup.tar.gz
+/whatsMCP*
+/dist/
+*.syso

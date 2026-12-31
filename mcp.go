@@ -47,11 +47,15 @@ func (a *app) mcpHandler() http.Handler {
 }
 
 func (a *app) reply(data any, notice string) (*mcp.CallToolResult, any, error) {
+	warnings := a.health.list()
+	if !a.wa.Paired() {
+		warnings = append(warnings, "WhatsApp is not linked, so nothing new arrives. The owner can link it in the whatsMCP window on their computer")
+	}
 	body, err := json.Marshal(struct {
 		Warnings []string `json:"warnings,omitempty"`
 		Notice   string   `json:"notice,omitempty"`
 		Data     any      `json:"data"`
-	}{a.health.list(), notice, data})
+	}{warnings, notice, data})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -76,7 +80,7 @@ func (a *app) listChatsTool(ctx context.Context, _ *mcp.CallToolRequest, args li
 	if err != nil {
 		return nil, nil, err
 	}
-	names, err := a.names(ctx)
+	names, err := chatNames(ctx, a.wa, a.store)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -139,7 +143,7 @@ func (a *app) replyMessages(ctx context.Context, chat, query, since string, limi
 	if err != nil {
 		return nil, nil, err
 	}
-	names, err := a.names(ctx)
+	names, err := chatNames(ctx, a.wa, a.store)
 	if err != nil {
 		return nil, nil, err
 	}

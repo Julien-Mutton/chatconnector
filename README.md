@@ -1,79 +1,46 @@
 # whatsMCP
 
-A self-hosted MCP server that lets Claude, ChatGPT and other AI apps read, search and summarize your WhatsApp, and prepare messages that only you can send.
+An app that connects your own WhatsApp to Claude, ChatGPT and other AI apps. They can read, search and summarize your chats and prepare messages. **Only you can send**, by approving each message yourself.
 
-- **Reading:** messages are stored in a local SQLite database with full-text search. Media is recorded as `[image]`, `[audio]` and so on, plus its caption.
-- **Sending:** the AI can only create a draft. It gets a link; you log in there, see the exact text and recipient, and approve or reject.
-- **Login:** OAuth 2.1 with PKCE, as Claude and ChatGPT require, behind one password.
-
-It links to WhatsApp or WhatsApp Business as a linked device, using [whatsmeow](https://github.com/tulir/whatsmeow). That is not an official API: it is against WhatsApp's terms, and WhatsApp can ban the number.
+Everything runs on your computer. There is no cloud service behind it.
 
 ## Install
 
-You need a server with Docker (about 2 GB of memory for the build) and a free [Tailscale](https://tailscale.com) account. No domain and no open ports.
+Download the file for your system from [the latest release](https://github.com/Julien-Mutton/whatsMCP/releases/latest) and put it in a folder of your own, not a system folder, so it can update itself.
 
-1. In the [Tailscale admin console](https://login.tailscale.com/admin):
-   - **DNS**: enable MagicDNS and HTTPS certificates. Note your tailnet name (`something.ts.net`).
-   - **Access controls**: allow Funnel by adding `"nodeAttrs": [{"target": ["autogroup:member"], "attr": ["funnel"]}]` if it is not there.
-   - **Settings > Keys**: generate an auth key.
-2. On the server:
-   ```sh
-   git clone <this repository> whatsmcp && cd whatsmcp
-   cp .env.example .env   # fill it in; every value is explained there
-   docker compose up -d --build
-   ```
-3. In the Tailscale console, open the `whatsmcp` machine and choose **Disable key expiry**. Without this the address stops working after about six months.
-4. Open your `PUBLIC_URL`, log in, press **Show QR code** and scan it with WhatsApp > Linked devices > Link a device. If you cannot scan, the page also offers a code to type.
+| System | File | First start |
+|---|---|---|
+| Windows | `whatsMCP-windows.exe` | Double-click. If Windows warns, choose **More info > Run anyway** |
+| Mac | `whatsMCP-macos.zip` | Unzip, move to Applications, open. If the Mac refuses, go to **System Settings > Privacy & Security** and choose **Open Anyway** |
+| Linux | `whatsMCP-linux-amd64` (or `-arm64`) | `chmod +x whatsMCP-linux-amd64 && ./whatsMCP-linux-amd64` |
 
-History arrives over the next minutes. WhatsApp decides how far back it goes.
+The warnings appear because the app is not signed with a paid developer certificate.
 
-## Connect your AI apps
+The app opens a window and walks you through four steps: choose a password, sign in to Tailscale for a free permanent address, scan a QR code with WhatsApp, and connect your AI app with an illustrated guide. In **Settings** you can make it start with the computer, change the password, update, restart, and set up alerts on your phone. **Log** shows what went wrong.
 
-The MCP address is `PUBLIC_URL` followed by `/mcp`.
+On a server without a screen, start it with `--background`. Then run it again with `--link` and open the printed address through `ssh -L 47321:127.0.0.1:47321 you@server`.
 
-| App | How |
-|---|---|
-| Claude (web, desktop, mobile) | Settings > Connectors > Add custom connector |
-| Claude Code | `claude mcp add --transport http whatsapp https://…/mcp`, then `/mcp` to log in |
-| ChatGPT | Add a custom MCP server on the web. OpenAI documents this for Business, Enterprise and Edu plans |
-| Gemini CLI | Add `"whatsapp": {"httpUrl": "https://…/mcp"}` to `mcpServers` in `~/.gemini/settings.json`, then `/mcp auth whatsapp` |
+## What to know
 
-Only the callback addresses of Claude, ChatGPT and apps on your own computer are accepted. To add another app, extend `redirectAllowed` in `oauth.go`.
+- **It is not an official WhatsApp connection.** It links like WhatsApp Web, using [whatsmeow](https://github.com/tulir/whatsmeow). WhatsApp's terms do not allow that, and it can ban the number.
+- **The computer has to be on.** AI apps cannot reach your messages while it is off or asleep.
+- **What an AI app reads goes to its provider**, like anything else you type there.
 
-## Sending rules
+## How sending is protected
 
-- Every message needs your click on the approval page. No tool can send.
-- Drafts go only to chats you have already written in, one chat per draft, at most 20 per hour, and expire after one hour.
-- The page points out links, addresses and phone numbers, and says when one was sent to you by someone in a different chat.
-- Enter your password only on your own `PUBLIC_URL`.
+Anyone can write you a message that tries to give orders to your AI, so the AI is not trusted to send:
 
-What this does not cover: an AI that controls your browser could click Approve while you are logged in there (a login lasts 12 hours). A malicious message can also still influence what an AI app does with its *other* tools, such as email.
+- No tool sends. The AI gets a link to a draft; you log in there, see the exact text and recipient, and approve or reject.
+- Drafts go only to chats you have already written in: one chat per draft, at most 20 per hour, gone after an hour.
+- The page points out links and phone numbers, and says when one came from a different chat.
+- AI apps log in with OAuth 2.1 and PKCE. Apps that whatsMCP does not know have to be allowed in the window first.
 
-## When something breaks
+Not covered: an AI that controls your browser or computer could press Approve while you are logged in there, and a malicious message can still influence what an AI app does with its *other* tools.
 
-Problems are shown on the start page, included in every answer to the AI, and pushed to your phone if `NTFY_URL` is set.
+## Your data
 
-| Problem | What happens |
-|---|---|
-| Crash, reboot, network loss | Recovers alone. AI apps stay connected |
-| WhatsApp down for 5 / 30 minutes | Alert / restart |
-| WhatsApp unlinked the server | Alert. Link again on the start page |
-| Less than 1 GB of disk left | Alert |
-| Public address unreachable | Alert. `docker compose logs tailscale` |
-| Whole server down | Needs `PING_URL`; healthchecks.io alerts you |
+Messages, the WhatsApp session and the settings are in `%AppData%\whatsMCP` (Windows), `~/Library/Application Support/whatsMCP` (Mac) or `~/.config/whatsMCP` (Linux). The folder gives full access to your WhatsApp. To move to another computer, quit the app, copy the folder, and never run both copies.
 
-## Maintain
+## Develop
 
-Update: `git pull && docker compose up -d --build`
-
-Back up (the archive gives full access to your WhatsApp; store it safely):
-
-```sh
-docker compose stop
-docker run --rm -v whatsmcp_data:/data -v whatsmcp_tailscale:/tailscale -v "$PWD":/out alpine tar czf /out/backup.tar.gz /data /tailscale
-docker compose start
-```
-
-Restore on a new server before the first start, with the old server switched off: run the same `docker run` with `tar xzf /out/backup.tar.gz -C /`.
-
-Changing `PASSWORD` and running `docker compose up -d` logs out every AI app and browser.
+Go only: `go test ./...` and `go build`. The window is plain HTML, CSS and JavaScript in `ui/`. Push a tag such as `v1.2.0` to publish a version.

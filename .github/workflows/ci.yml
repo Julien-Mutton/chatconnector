@@ -1,33 +1,21 @@
 name: CI
-on: [push, pull_request]
+on:
+  push: { branches: [main] }
+  pull_request:
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, windows-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: go vet ./...
-      - run: go test -race ./...
-  container:
-    runs-on: ubuntu-latest
-    env:
-      TS_AUTHKEY: unused
-      PUBLIC_URL: https://whatsmcp.example.ts.net
-      PASSWORD: only-used-inside-this-ci-job
-    steps:
-      - uses: actions/checkout@v4
-      - run: docker compose up -d --build whatsmcp
-      - name: The container answers and survives a restart
-        run: |
-          check() {
-            docker run --rm --network whatsmcp_default curlimages/curl -fsS --retry 10 --retry-delay 2 --retry-all-errors \
-              http://whatsmcp:8080/.well-known/oauth-protected-resource
-          }
-          check
-          docker compose restart whatsmcp
-          check
-      - if: failure()
-        run: docker compose logs
+      - run: go test ./...
+      - run: go build -o whatsMCP.exe .
+      - run: packaging/smoke.sh ./whatsMCP.exe
