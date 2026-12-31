@@ -1,4 +1,4 @@
-package com.whatsmcp.app;
+package io.github.julienmutton.chatconnector;
 
 import android.Manifest;
 import android.app.Activity;
@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
             /** Android ends the page's process when memory is short. Unhandled, that would close the window. */
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                Log.e("whatsMCP", "page ended, crashed: " + detail.didCrash());
+                Log.e("ChatConnector", "page ended, crashed: " + detail.didCrash());
                 if (detail.didCrash()) finish(); // opening it again could crash again without end
                 else recreate();
                 return true;
@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
                 }
                 runOnUiThread(() -> Toast.makeText(this, "The server did not start. Close the app and open it again.", Toast.LENGTH_LONG).show());
             } catch (IOException | InterruptedException e) {
-                Log.e("whatsMCP", "window not opened", e);
+                Log.e("ChatConnector", "window not opened", e);
             }
         }).start();
     }
@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void copy(String text) {
-            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("whatsMCP", text));
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("ChatConnector", text));
         }
     }
 }

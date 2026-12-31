@@ -14,13 +14,13 @@ for arch in "$@"; do
   case $arch in arm64) abi=arm64-v8a cc=aarch64 ;; amd64) abi=x86_64 cc=x86_64 ;; esac
   mkdir -p "$work/apk/lib/$abi"
   (cd "$root" && CGO_ENABLED=1 GOOS=android GOARCH=$arch CC=$clang/$cc-linux-android26-clang go build -tags sqlite_fts5 -trimpath \
-    -ldflags "-s -w -X main.version=$version -extldflags=-Wl,-z,max-page-size=16384" -o "$work/apk/lib/$abi/libwhatsmcp.so" .)
+    -ldflags "-s -w -X main.version=$version -extldflags=-Wl,-z,max-page-size=16384" -o "$work/apk/lib/$abi/libchatconnector.so" .)
 done
 
 debug=()
 if [ -z "${KEYSTORE:-}" ]; then
   debug=(--debug-mode) KEYSTORE=$work/test.p12 KEYSTORE_PASSWORD=throwaway
-  keytool -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" -alias whatsmcp -keyalg RSA -keysize 2048 -validity 100 -dname CN=test 2>/dev/null
+  keytool -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" -alias chatconnector -keyalg RSA -keysize 2048 -validity 100 -dname CN=test 2>/dev/null
 fi
 export KEYSTORE_PASSWORD
 IFS=. read -r major minor patch <<<"$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' <<<"$version" || echo 0.0.1)"

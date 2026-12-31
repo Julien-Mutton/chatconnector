@@ -1,4 +1,4 @@
-// whatsMCP is a desktop app that lets AI apps read one person's WhatsApp and
+// ChatConnector is a desktop app that lets AI apps read one person's WhatsApp and
 // prepare messages that only that person can send.
 package main
 
@@ -23,7 +23,7 @@ import (
 
 const (
 	adminAddr   = "127.0.0.1:47321" // fixed, so that it also stops a second copy from starting
-	childEnv    = "WHATSMCP_CHILD"
+	childEnv    = "WHATSMCP_CHILD"  // the old name: after an update, the old version still starts the new one
 	exitRestart = 10
 	exitTaken   = 11
 )
@@ -44,7 +44,7 @@ func main() {
 	case *link:
 		url, err := windowURL(dir)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "whatsMCP is not running:", err)
+			fmt.Fprintln(os.Stderr, "ChatConnector is not running:", err)
 			os.Exit(1)
 		}
 		fmt.Println(url)
@@ -57,12 +57,23 @@ func main() {
 	}
 }
 
+const oldName = "whatsMCP"
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
 func dataDir() (string, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	dir := filepath.Join(base, "whatsMCP")
+	// Before version 1.5 the app was called whatsMCP. Its folder stays, because on Windows it cannot be renamed while in use.
+	if old := filepath.Join(base, oldName); isDir(old) {
+		return old, nil
+	}
+	dir := filepath.Join(base, "ChatConnector")
 	return dir, os.MkdirAll(dir, 0o700)
 }
 
@@ -152,7 +163,7 @@ func serve(dir string) int {
 	log := startLog(dir)
 	listener, err := net.Listen("tcp", adminAddr)
 	if err != nil {
-		slog.Error("another program uses the port whatsMCP needs", "err", err)
+		slog.Error("another program uses the port ChatConnector needs", "err", err)
 		return exitTaken
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

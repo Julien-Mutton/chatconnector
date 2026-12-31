@@ -28,7 +28,7 @@ When a reply contains warnings, tell the owner about them.`
 )
 
 func (a *app) mcpHandler() http.Handler {
-	server := mcp.NewServer(&mcp.Implementation{Name: "whatsMCP", Version: "1.0.0"}, &mcp.ServerOptions{Instructions: instructions})
+	server := mcp.NewServer(&mcp.Implementation{Name: "ChatConnector", Version: "1.0.0"}, &mcp.ServerOptions{Instructions: instructions})
 	no := false
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &no}
 
@@ -52,7 +52,7 @@ func (a *app) mcpHandler() http.Handler {
 func (a *app) reply(data any, notice string) (*mcp.CallToolResult, any, error) {
 	warnings := a.health.list()
 	if !a.wa.Paired() {
-		warnings = append(warnings, "WhatsApp is not linked, so nothing new arrives. The owner can link it in the whatsMCP app")
+		warnings = append(warnings, "WhatsApp is not linked, so nothing new arrives. The owner can link it in the ChatConnector app")
 	} else if !a.wa.Online() {
 		warnings = append(warnings, "WhatsApp is disconnected right now, so the newest messages can be missing")
 	}

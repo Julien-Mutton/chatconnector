@@ -1,5 +1,5 @@
-whatsMCP is free software under the GNU General Public License, version 3, without any warranty.
-Its source code is at https://github.com/Julien-Mutton/whatsMCP
+ChatConnector is free software under the GNU General Public License, version 3, without any warranty.
+Its source code is at https://github.com/Julien-Mutton/chatconnector
 
 It contains the libraries below. Each one is followed by its license.
 

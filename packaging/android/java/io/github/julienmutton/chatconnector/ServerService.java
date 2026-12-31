@@ -1,4 +1,4 @@
-package com.whatsmcp.app;
+package io.github.julienmutton.chatconnector;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -18,7 +18,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
-/** Keeps the whatsMCP program running. The permanent notification is what stops Android from ending it. */
+/** Keeps the ChatConnector program running. The permanent notification is what stops Android from ending it. */
 public class ServerService extends Service {
     private Process server;
     private PowerManager.WakeLock awake;
@@ -31,7 +31,7 @@ public class ServerService extends Service {
     }
 
     static String path(Context context) {
-        return context.getApplicationInfo().nativeLibraryDir + "/libwhatsmcp.so";
+        return context.getApplicationInfo().nativeLibraryDir + "/libchatconnector.so";
     }
 
     @Override
@@ -39,12 +39,12 @@ public class ServerService extends Service {
         NotificationManager manager = getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel("server", "Server", NotificationManager.IMPORTANCE_LOW));
         manager.createNotificationChannel(new NotificationChannel("alerts", "Problems", NotificationManager.IMPORTANCE_HIGH));
-        Notification notification = notification("server").setContentTitle("whatsMCP is running").build();
+        Notification notification = notification("server").setContentTitle("ChatConnector is running").build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, notification);
         if (awake == null) {
             // Without it the phone sleeps with the screen off and AI apps get no answer.
-            awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "whatsmcp:server");
+            awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "chatconnector:server");
             awake.acquire();
             new Thread(this::run).start();
         }
@@ -63,7 +63,7 @@ public class ServerService extends Service {
         for (String line; (line = lines.readLine()) != null; ) {
             if (!line.startsWith("NOTIFY ")) continue;
             String text = line.substring(7);
-            getSystemService(NotificationManager.class).notify(2, notification("alerts").setContentTitle("whatsMCP")
+            getSystemService(NotificationManager.class).notify(2, notification("alerts").setContentTitle("ChatConnector")
                 .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true).build());
         }
     }
@@ -76,9 +76,9 @@ public class ServerService extends Service {
                 server = program(this, path(this), "--background").redirectErrorStream(true).start();
             }
             follow(server.getInputStream());
-            Log.i("whatsMCP", "server ended with " + server.waitFor());
+            Log.i("ChatConnector", "server ended with " + server.waitFor());
         } catch (IOException | InterruptedException e) {
-            Log.e("whatsMCP", "server not started", e);
+            Log.e("ChatConnector", "server not started", e);
         }
         stopSelf(); // the program restarts itself after a crash, so it only ends when the owner quits
     }

@@ -81,7 +81,7 @@ func (g *gate) canSendCode() bool {
 
 func (g *gate) sendCode(ctx context.Context) error {
 	if !g.canSendCode() {
-		return errors.New("A code can only go to the WhatsApp number whatsMCP was set up with, and that number is not linked now.")
+		return errors.New("A code can only go to the WhatsApp number ChatConnector was set up with, and that number is not linked now.")
 	}
 	n, err := rand.Int(rand.Reader, big.NewInt(100_000_000))
 	if err != nil {
@@ -97,7 +97,7 @@ func (g *gate) sendCode(ctx context.Context) error {
 	g.codesSent = append(g.codesSent, time.Now())
 	g.code, g.codeTime, g.codeMisses = code, time.Now(), 0
 	g.mu.Unlock()
-	return g.send(ctx, "whatsMCP code: "+code+"\nIt confirms a change of your whatsMCP password or security settings and lasts 10 minutes. If you did not ask for it, somebody is using your whatsMCP app. Never share it.")
+	return g.send(ctx, "ChatConnector code: "+code+"\nIt confirms a change of your ChatConnector password or security settings and lasts 10 minutes. If you did not ask for it, somebody is using your ChatConnector app. Never share it.")
 }
 
 func (g *gate) confirmCode(given string) error {
@@ -152,8 +152,8 @@ type owner struct {
 }
 
 func (o owner) WebAuthnID() []byte                         { return o.id }
-func (o owner) WebAuthnName() string                       { return "whatsMCP owner" }
-func (o owner) WebAuthnDisplayName() string                { return "whatsMCP owner" }
+func (o owner) WebAuthnName() string                       { return "ChatConnector owner" }
+func (o owner) WebAuthnDisplayName() string                { return "ChatConnector owner" }
 func (o owner) WebAuthnCredentials() []webauthn.Credential { return o.keys }
 
 func (g *gate) owner(site string) owner {

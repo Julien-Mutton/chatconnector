@@ -117,7 +117,7 @@ func (s *settings) setPassword(password string) error {
 		different[r] = true
 	}
 	if len(different) < 6 || strings.Trim(password, "0123456789 -./") == "" {
-		return errors.New("This password is too easy to guess. Mix words, or let whatsMCP create one.")
+		return errors.New("This password is too easy to guess. Mix words, or let ChatConnector create one.")
 	}
 	salt := rand.Text()
 	hash, err := hashPassword(password, salt)

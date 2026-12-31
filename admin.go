@@ -199,7 +199,7 @@ func (s *service) adminRoutes() http.Handler {
 		cookie, err := r.Cookie(adminCookie)
 		if err != nil || !s.isKey(cookie.Value) {
 			w.WriteHeader(http.StatusForbidden)
-			io.WriteString(w, "Open whatsMCP from the app itself: start it again and this window opens with access.")
+			io.WriteString(w, "Open ChatConnector from the app itself: start it again and this window opens with access.")
 			return
 		}
 		private.ServeHTTP(w, r)
@@ -391,7 +391,7 @@ func (s *service) passwordAction(ctx context.Context, in map[string]string) (any
 	}
 	s.gate.setConfirmed(time.Time{})
 	if changed {
-		go s.health.notify("The password was changed in the whatsMCP app")
+		go s.health.notify("The password was changed in the ChatConnector app")
 	}
 	return nil, s.store.disconnectAll(ctx)
 }

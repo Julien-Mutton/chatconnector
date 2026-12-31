@@ -65,8 +65,12 @@ func (t *tunnel) renew(ctx context.Context) error {
 // run never returns before ctx ends. handler builds the public site once its address is known.
 func (t *tunnel) run(ctx context.Context, dir string, h *health, handler func(publicURL string) http.Handler) {
 	t.set(func(s *tunnelState) { s.State = "starting" })
+	host := "chatconnector"
+	if filepath.Base(dir) == oldName {
+		host = "whatsmcp" // another name would change the address that AI apps and passkeys use
+	}
 	server := &tsnet.Server{
-		Dir: filepath.Join(dir, "tailscale"), Hostname: "whatsmcp",
+		Dir: filepath.Join(dir, "tailscale"), Hostname: host,
 		Logf: func(string, ...any) {}, UserLogf: func(string, ...any) {},
 	}
 	defer server.Close()

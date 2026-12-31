@@ -51,7 +51,7 @@ func newWhatsapp(ctx context.Context, dir string, s *messageStore, h *health, re
 	} else {
 		store.SetWAVersion(*version)
 	}
-	store.DeviceProps.Os = proto.String("whatsMCP")
+	store.DeviceProps.Os = proto.String("ChatConnector")
 	store.DeviceProps.RequireFullSync = proto.Bool(true)
 
 	w := &whatsapp{client: whatsmeow.NewClient(device, log), store: s, health: h, restart: restart}
@@ -238,7 +238,7 @@ func (w *whatsapp) handle(evt any) bool {
 			w.saveGroupNames(ctx)
 		}()
 	case *events.LoggedOut:
-		w.health.notify("WhatsApp unlinked this server (" + e.Reason.String() + "). Open whatsMCP and scan the QR code to link it again")
+		w.health.notify("WhatsApp unlinked this server (" + e.Reason.String() + "). Open ChatConnector and scan the QR code to link it again")
 		// The library deletes the dead session concurrently with this event; restarting before that is done would load it again.
 		time.Sleep(5 * time.Second)
 		w.restart()

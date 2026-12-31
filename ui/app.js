@@ -34,7 +34,7 @@ function say(text) {
 
 async function api(path, body) {
   const res = await fetch('/api/' + path, body && { method: 'POST', body: JSON.stringify(body) })
-  if (res.status === 403) throw new Error('This window lost its access. Close it and open whatsMCP again.')
+  if (res.status === 403) throw new Error('This window lost its access. Close it and open ChatConnector again.')
   const out = await res.json()
   if (!res.ok) throw new Error(out.error)
   return body ? out.result : out
@@ -175,7 +175,7 @@ function confirmFirst(next) {
           codeForm.hidden = false
           code.focus()
         })),
-      !state.can_code && h('p.muted', 'Link the WhatsApp number you set whatsMCP up with, and it can send you a code.'),
+      !state.can_code && h('p.muted', 'Link the WhatsApp number you set ChatConnector up with, and it can send you a code.'),
       h('div.actions', cancel)]
   })
 }
@@ -189,7 +189,7 @@ const ask = (title, text, label, path, done, body = {}) => dialog(title, (close,
 
 const askAlerts = () => dialog('Alerts on your phone', (close, cancel) => {
   const random = [...crypto.getRandomValues(new Uint8Array(8))].map(n => n.toString(16).padStart(2, '0')).join('')
-  const input = h('input', { id: 'alerts', type: 'url', value: state.settings.alerts || 'https://ntfy.sh/whatsmcp-' + random })
+  const input = h('input', { id: 'alerts', type: 'url', value: state.settings.alerts || 'https://ntfy.sh/chatconnector-' + random })
   return [h('p', 'Get a push message when WhatsApp disconnects or the address stops working.'),
     h('ol', h('li', 'Install the free ', link('ntfy app', 'https://ntfy.sh'), ' on your phone.'), h('li', 'Subscribe there to this address. It was made up just for you, so keep it private.'), h('li', 'Press Turn on.')),
     h('form', { onsubmit: async e => { e.preventDefault(); if (await act(e.submitter, 'alerts', { url: input.value.trim() }, 'Alerts are on') === true) close() } },
@@ -237,7 +237,7 @@ const setup = {
         t.login_url ? link('Sign in to Tailscale', t.login_url, '.button.primary') : h('p.muted', 'Preparing the sign-in link…')],
       enable: [h('p.muted', 'Step 2 of 2'), h('p', 'You are signed in. Now allow the public address once. Tailscale calls it Funnel.'),
         t.error && h('p.error', t.error), t.enable_url && link('Allow the public address', t.enable_url, '.button.primary')],
-      error: [h('p.error', t.error), h('p.muted', 'whatsMCP keeps trying. If this stays, restart it or look at the Log.'), h('div.row', button('Restart whatsMCP', 'restart', {}, 'Restarting…', '.primary'), t.provider === 'ngrok' && does('Enter another authtoken', askNgrok))],
+      error: [h('p.error', t.error), h('p.muted', 'ChatConnector keeps trying. If this stays, restart it or look at the Log.'), h('div.row', button('Restart ChatConnector', 'restart', {}, 'Restarting…', '.primary'), t.provider === 'ngrok' && does('Enter another authtoken', askNgrok))],
     }[t.state] || [h('p.muted', 'Starting. This takes a few seconds…')]
     return h('section.card.pad', h('h2', 'Get your public address'), body, ['login', 'enable'].includes(t.state) && h('p.muted', state.mobile ? 'When you finish there, this app opens again automatically. If it does not, close the Tailscale page.' : 'This page continues by itself.'),
       h('div.other', h('p.muted', t.provider === 'ngrok' ? 'Your address comes from ngrok.' : 'You do not want Tailscale, or it does not work?'), switchService()))
@@ -282,10 +282,10 @@ function step() {
   return state.apps.length ? 'done' : 'connect'
 }
 
-const linkAgain = () => ask('Link WhatsApp again?', 'You get a new QR code to scan. Saved messages stay on this ' + here() + '. On your phone, under Linked devices, remove the old whatsMCP entry if it is still there.', 'Link again', 'unlink', 'Restarting. The QR code appears in a few seconds…')
+const linkAgain = () => ask('Link WhatsApp again?', 'You get a new QR code to scan. Saved messages stay on this ' + here() + '. On your phone, under Linked devices, remove the old ChatConnector entry if it is still there.', 'Link again', 'unlink', 'Restarting. The QR code appears in a few seconds…')
 
 const reconnectCard = () => h('section.card.pad', h('h2', 'WhatsApp is disconnected'),
-  h('p', 'whatsMCP keeps trying by itself. If your internet works and this stays, reconnect. If that does not help, link again.'),
+  h('p', 'ChatConnector keeps trying by itself. If your internet works and this stays, reconnect. If that does not help, link again.'),
   state.whatsapp.error && h('p.error', state.whatsapp.error),
   h('div.row', button('Reconnect now', 'reconnect', {}, 'Connected again', '.primary'), does('Link again', linkAgain)))
 
@@ -318,9 +318,9 @@ function shot(title, ...rows) {
 const guideStep = (title, text, picture) => h('li', h('div', h('h3', title), text), picture || h('span'))
 
 const loginStep = () => guideStep('Log in to your own server', [
-  h('p', 'A page of your whatsMCP opens. Check that the address starts with:'), copy(state.tunnel.url),
-  h('p', 'Then enter your whatsMCP password and press ', h('strong', 'Allow'), '.'), does('Forgot password?', askPassword)],
-  shot('whatsMCP', 'Password', '*Your whatsMCP password', '*Allow'))
+  h('p', 'A page of your ChatConnector opens. Check that the address starts with:'), copy(state.tunnel.url),
+  h('p', 'Then enter your ChatConnector password and press ', h('strong', 'Allow'), '.'), does('Forgot password?', askPassword)],
+  shot('ChatConnector', 'Password', '*Your ChatConnector password', '*Allow'))
 const tryStep = where => guideStep('Try it', [h('p', where), copy('List my latest WhatsApp chats')])
 
 const guides = {
@@ -345,7 +345,7 @@ const guides = {
     loginStep(), tryStep('Ask:')],
   'Another app': url => ['Any app that accepts a remote MCP server with OAuth can connect.',
     guideStep('Add the server in your app', [h('p', 'Look for “MCP server”, “custom connector” or “remote server”, and paste:'), copy(url), h('p', 'If it asks for a type, choose Streamable HTTP. For sign-in choose OAuth. Leave client ID and secret empty.')], shot('Your app', '*' + url, '*Streamable HTTP', '*OAuth')),
-    guideStep('Allow the app here', [h('p', 'The first attempt is refused, because whatsMCP does not know the app yet. It then appears at the top of this page. Press Allow and connect again.')], shot('Connect', 'myapp.example wants to connect', '*Allow')),
+    guideStep('Allow the app here', [h('p', 'The first attempt is refused, because ChatConnector does not know the app yet. It then appears at the top of this page. Press Allow and connect again.')], shot('Connect', 'myapp.example wants to connect', '*Allow')),
     loginStep(), tryStep('Ask:')],
 }
 let tab = 'Claude'
@@ -389,7 +389,7 @@ function settings() {
     group('General',
       item('Start with the ' + here(), s.autostart_note || 'So your AI apps can always reach it', h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': 'Start with the ' + here(), checked: s.autostart, onchange: async e => {
         const on = e.target.checked
-        try { await api('autostart', { on: String(on) }); say(on ? 'whatsMCP will start by itself' : 'Turned off') } catch (err) { say(err.message) }
+        try { await api('autostart', { on: String(on) }); say(on ? 'ChatConnector will start by itself' : 'Turned off') } catch (err) { say(err.message) }
         refresh()
       } })),
       item('Notifications on this ' + here(), 'When WhatsApp disconnects or something needs you', button('Test', 'test-notification', {}, 'Sent'), h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': 'Notifications on this ' + here(), checked: s.notifications, onchange: async e => {
@@ -423,8 +423,8 @@ function settings() {
       item('Version ' + state.version, update.error || (update.available ? `Version ${update.latest} is ready` : update.latest ? 'Up to date' : state.version === 'dev' ? 'Test build, without updates' : 'Not checked yet'),
         state.version !== 'dev' && (update.available && state.mobile ? link('Download', update.download, '.button.primary') : update.available ? button('Update now', 'install-update', {}, 'Updated. Restarting…', '.primary') : button('Check for updates', 'check-update', {}, 'Checked'))),
       item('Restart', 'Takes a few seconds', button('Restart', 'restart', {}, 'Restarting…')),
-      item('License', 'Free software under the GNU GPL 3, without warranty. It includes libraries by other people', link('Show licenses', 'licenses.txt', '.button'), link('Source code', 'https://github.com/Julien-Mutton/whatsMCP', '.button')),
-      item('Quit', 'Closing the window keeps it running. Quitting turns it off', does('Quit', () => ask('Quit whatsMCP?', 'Your AI apps lose access until you open it again.', 'Quit', 'quit', 'whatsMCP is off'), '.danger'))),
+      item('License', 'Free software under the GNU GPL 3, without warranty. It includes libraries by other people', link('Show licenses', 'licenses.txt', '.button'), link('Source code', 'https://github.com/Julien-Mutton/chatconnector', '.button')),
+      item('Quit', 'Closing the window keeps it running. Quitting turns it off', does('Quit', () => ask('Quit ChatConnector?', 'Your AI apps lose access until you open it again.', 'Quit', 'quit', 'ChatConnector is off'), '.danger'))),
   ]
 }
 

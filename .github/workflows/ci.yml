@@ -22,7 +22,7 @@ jobs:
         run: go run ./packaging/licenses && git diff --exit-code --stat ui/licenses.txt
       - run: go test ./...
         env: { TEST_AUTOSTART: "${{ matrix.os != 'ubuntu-latest' && '1' || '' }}" } # the Linux runner has no user session
-      - run: go build -o whatsMCP.exe .
-      - run: packaging/smoke.sh ./whatsMCP.exe
+      - run: go build -o ChatConnector.exe .
+      - run: packaging/smoke.sh ./ChatConnector.exe
   android:
     uses: ./.github/workflows/android.yml

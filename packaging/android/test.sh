@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # test.sh <debuggable.apk> <screenshot folder>   Tests the app on the connected emulator.
 set -euo pipefail
-apk=$1 shots=$2 app=com.whatsmcp.app site=http://127.0.0.1:47321
+apk=$1 shots=$2 app=io.github.julienmutton.chatconnector site=http://127.0.0.1:47321
 jar=$(mktemp); mkdir -p "$shots"
 report() {
-  echo "--- processes"; adb shell ps -A -o PID,PPID,NAME,ARGS | grep -i whatsmcp || true
-  echo "--- files"; adb shell run-as $app ls -la files files/.config/whatsMCP || true
-  echo "--- program log"; adb shell run-as $app cat files/.config/whatsMCP/whatsmcp.log | grep -vi auth_url | tail -30 || true
+  echo "--- processes"; adb shell ps -A -o PID,PPID,NAME,ARGS | grep -i chatconnector || true
+  echo "--- files"; adb shell run-as $app ls -la files files/.config/ChatConnector || true
+  echo "--- program log"; adb shell run-as $app cat files/.config/ChatConnector/chatconnector.log | grep -vi auth_url | tail -30 || true
   echo "--- services"; adb shell dumpsys activity services $app | head -40 || true
-  echo "--- crashes"; adb logcat -b crash -d | tail -40 || true; adb logcat -d | grep -E "Killing|died|Force stopping" | grep -iE "whatsmcp|webview|chrome" | tail -15 || true
-  echo "--- system log"; adb logcat -d | grep -iE 'whatsmcp|AndroidRuntime|SIGSYS|E Go  ' | tail -25 || true
+  echo "--- crashes"; adb logcat -b crash -d | tail -40 || true; adb logcat -d | grep -E "Killing|died|Force stopping" | grep -iE "chatconnector|webview|chrome" | tail -15 || true
+  echo "--- system log"; adb logcat -d | grep -iE 'chatconnector|AndroidRuntime|SIGSYS|E Go  ' | tail -25 || true
 }
 trap '[ $? = 0 ] || report' EXIT
 shot() { adb exec-out screencap -p >"$shots/$1.png"; }
@@ -18,7 +18,7 @@ state() { api state | python3 -c "import json,sys; s=json.load(sys.stdin); print
 wait_for() { for _ in $(seq "$1"); do if eval "$2" 2>/dev/null; then echo "ok: $3"; return; fi; sleep 2; done; echo "FAILED: $3"; shot failed; exit 1; }
 answers='curl -sf -m 5 -o /dev/null $site/forgot'
 enter() {
-  key=$(adb shell run-as $app cat files/.config/whatsMCP/window.key)
+  key=$(adb shell run-as $app cat files/.config/ChatConnector/window.key)
   curl -sf -L -c "$jar" -b "$jar" -o /dev/null "$site/open?ticket=$(curl -sf -X POST -H "X-Whatsmcp-Key: $key" $site/ticket)"
 }
 
@@ -46,9 +46,9 @@ in_page() { # runs JavaScript in the app's window
       ws.onmessage = m => { const failed = JSON.parse(m.data).result?.exceptionDetails; if (failed) console.error(failed); process.exit(failed ? 1 : 0) }
     })' "$1"
 }
-server=$(adb shell pgrep libwhatsmcp | tr '\n' ' ')
+server=$(adb shell pgrep libchatconn | tr '\n' ' ')
 adb shell "run-as $app sh -c 'kill -9 \$(pidof $app:window)'"; sleep 2
-[ -n "$server" ] && [ "$(adb shell pgrep libwhatsmcp | tr '\n' ' ')" = "$server" ] && echo "ok: the server keeps running when Android ends the window" || { echo "FAILED: the server ended with the window"; exit 1; }
+[ -n "$server" ] && [ "$(adb shell pgrep libchatconn | tr '\n' ' ')" = "$server" ] && echo "ok: the server keeps running when Android ends the window" || { echo "FAILED: the server ended with the window"; exit 1; }
 adb shell am start -W -n $app/.MainActivity >/dev/null
 # Google Play services restarts now and then on a new phone and closes the window with it.
 wait_for 15 "in_page 'document.querySelector(\"#step a.button\").click()' || { adb shell am start -W -n $app/.MainActivity >/dev/null; false; }" "the sign-in button can be pressed"
@@ -62,7 +62,7 @@ in_page 'location.reload()'
 wait_for 30 'api qr >/dev/null' "WhatsApp is reached and offers a QR code"
 sleep 3; shot 2-address
 
-adb shell am start -W -a android.intent.action.VIEW -d whatsmcp://password >/dev/null
+adb shell am start -W -a android.intent.action.VIEW -d chatconnector://password >/dev/null
 sleep 6; shot 3-password
 
 for page in Connect Settings; do
@@ -79,7 +79,7 @@ wait_for 5 'adb shell dumpsys notification --noredact | grep -q "This is a test"
 api restart '{}' >/dev/null; sleep 3
 wait_for 30 'state "s[\"version\"]" >/dev/null' "after a restart the window still has access"
 
-adb shell "run-as $app sh -c 'kill -9 \$(pgrep libwhatsmcp | tail -1)'"; sleep 1
+adb shell "run-as $app sh -c 'kill -9 \$(pgrep libchatconn | tail -1)'"; sleep 1
 wait_for 30 "$answers" "it comes back after a crash"
 
 adb shell input keyevent KEYCODE_SLEEP; adb shell dumpsys battery unplug >/dev/null; adb shell dumpsys deviceidle force-idle >/dev/null; sleep 45
@@ -91,4 +91,4 @@ adb reboot; adb wait-for-device; sleep 10; adb wait-for-device; adb forward tcp:
 wait_for 90 "$answers" "it starts with the phone, without opening the app"
 
 enter; api quit '{}' >/dev/null; sleep 4
-wait_for 10 '! adb shell pgrep libwhatsmcp && ! adb shell dumpsys activity services $app | grep -q isForeground=true' "quit ends the server and its notification"
+wait_for 10 '! adb shell pgrep libchatconn && ! adb shell dumpsys activity services $app | grep -q isForeground=true' "quit ends the server and its notification"

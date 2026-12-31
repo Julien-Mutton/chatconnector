@@ -143,7 +143,7 @@ func (a *app) oauthRoutes(mux *http.ServeMux) {
 		Resource:               a.publicURL + "/mcp",
 		AuthorizationServers:   []string{a.publicURL},
 		BearerMethodsSupported: []string{"header"},
-		ResourceName:           "whatsMCP",
+		ResourceName:           "ChatConnector",
 	})
 	mux.Handle(metadataPath, resource)
 	mux.Handle(metadataPath+"/mcp", resource)
@@ -183,7 +183,7 @@ func (a *app) register(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, uri := range req.RedirectURIs {
 		if !a.callbackAllowed(uri) {
-			oauthError(w, "invalid_redirect_uri", "this app is not allowed yet; allow it in the whatsMCP window under Connect: "+uri)
+			oauthError(w, "invalid_redirect_uri", "this app is not allowed yet; allow it in the ChatConnector window under Connect: "+uri)
 			return
 		}
 	}
@@ -216,7 +216,7 @@ func (a *app) parseAuthorize(r *http.Request) (authorizeRequest, error) {
 	}
 	switch {
 	case !a.callbackAllowed(q.Redirect):
-		return q, errors.New("This app is not allowed yet. Open the whatsMCP app, allow it under Connect, and try again.")
+		return q, errors.New("This app is not allowed yet. Open the ChatConnector app, allow it under Connect, and try again.")
 	case q.Client == "" || r.FormValue("response_type") != "code":
 		return q, errors.New("The sign-in request is incomplete.")
 	case q.Challenge == "" || r.FormValue("code_challenge_method") != "S256":

@@ -17,6 +17,7 @@ func unitPath() (string, error) {
 	return filepath.Join(dir, "systemd", "user", "whatsmcp.service"), err
 }
 
+// The entry has the app's old name, so that one made before version 1.5 can still be switched off.
 func autostartEnabled() bool {
 	path, err := unitPath()
 	if err != nil {
@@ -38,7 +39,7 @@ func setAutostart(on bool, exe string) error {
 		return err
 	}
 	quoted := `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, `%`, `%%`, `$`, `$$`).Replace(exe) + `"`
-	unit := "[Unit]\nDescription=whatsMCP\n\n[Service]\nExecStart=" + quoted + " --background\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\n"
+	unit := "[Unit]\nDescription=ChatConnector\n\n[Service]\nExecStart=" + quoted + " --background\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\n"
 	if err := os.WriteFile(path, []byte(unit), 0o644); err != nil {
 		return err
 	}

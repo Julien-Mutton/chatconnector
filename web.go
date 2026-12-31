@@ -65,7 +65,7 @@ func chatNames(ctx context.Context, wa messenger, store *messageStore) (map[stri
 func (a *app) routes() http.Handler {
 	u, err := url.Parse(a.publicURL)
 	if err == nil {
-		a.site, err = webauthn.New(&webauthn.Config{RPID: u.Hostname(), RPDisplayName: "whatsMCP", RPOrigins: []string{a.publicURL}})
+		a.site, err = webauthn.New(&webauthn.Config{RPID: u.Hostname(), RPDisplayName: "ChatConnector", RPOrigins: []string{a.publicURL}})
 	}
 	if err != nil {
 		slog.Error("passkeys are off", "err", err)
@@ -100,7 +100,7 @@ func (a *app) webRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /login", a.login)
 	mux.HandleFunc("GET /{$}", a.loggedIn(func(w http.ResponseWriter, _ *http.Request) {
-		render(w, http.StatusOK, "message", "whatsMCP is running. Messages waiting for approval open from the link your AI app shows, or from the app window.")
+		render(w, http.StatusOK, "message", "ChatConnector is running. Messages waiting for approval open from the link your AI app shows, or from the app window.")
 	}))
 	a.passkeyRoutes(mux)
 	mux.HandleFunc("GET /approve/{id}", a.loggedIn(a.approvePage))
@@ -154,13 +154,13 @@ func (a *app) passkeyRoutes(mux *http.ServeMux) {
 		name := []rune(r.PostFormValue("name"))
 		err := a.gate.finishPasskey(a.site, string(name[:min(len(name), 40)]), r.PostFormValue("passkey"))
 		if err == nil {
-			go a.health.notify("A passkey was added to whatsMCP")
+			go a.health.notify("A passkey was added to ChatConnector")
 		}
 		answer(w, map[string]bool{"ok": true}, err)
 	})
 	mux.HandleFunc("GET /confirm/{link}", func(w http.ResponseWriter, r *http.Request) {
 		if !a.gate.useLink(r.PathValue("link"), false) {
-			render(w, http.StatusNotFound, "message", "This link expired. Start again in the whatsMCP app.")
+			render(w, http.StatusNotFound, "message", "This link expired. Start again in the ChatConnector app.")
 			return
 		}
 		render(w, http.StatusOK, "confirm", map[string]string{"Link": r.PathValue("link")})
@@ -168,7 +168,7 @@ func (a *app) passkeyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /confirm/{link}", func(w http.ResponseWriter, r *http.Request) {
 		link := r.PathValue("link")
 		if !a.gate.useLink(link, false) {
-			render(w, http.StatusNotFound, "message", "This link expired. Start again in the whatsMCP app.")
+			render(w, http.StatusNotFound, "message", "This link expired. Start again in the ChatConnector app.")
 			return
 		}
 		if err := a.gate.passkeyOK(a.site, r.PostFormValue("passkey")); err != nil {
@@ -179,7 +179,7 @@ func (a *app) passkeyRoutes(mux *http.ServeMux) {
 		if err := a.gate.rememberOwner(true); err != nil {
 			slog.Error("owner not saved", "err", err)
 		}
-		render(w, http.StatusOK, "message", "Confirmed. Go back to the whatsMCP app.")
+		render(w, http.StatusOK, "message", "Confirmed. Go back to the ChatConnector app.")
 	})
 }
 

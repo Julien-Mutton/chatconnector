@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	releasesURL   = "https://api.github.com/repos/Julien-Mutton/whatsMCP/releases/latest"
+	releasesURL   = "https://api.github.com/repos/Julien-Mutton/chatconnector/releases/latest"
 	maxUpdateSize = 300 << 20
 )
 
@@ -112,13 +112,13 @@ func download(ctx context.Context, from string, limit int64) ([]byte, error) {
 func assetName() string {
 	switch runtime.GOOS {
 	case "windows":
-		return "whatsMCP-windows.exe"
+		return "ChatConnector-windows.exe"
 	case "darwin":
-		return "whatsMCP-macos"
+		return "ChatConnector-macos"
 	case "android":
-		return "whatsMCP-android.apk"
+		return "ChatConnector-android.apk"
 	}
-	return "whatsMCP-linux-" + runtime.GOARCH
+	return "ChatConnector-linux-" + runtime.GOARCH
 }
 
 // install replaces the program file. The caller restarts the program afterwards.

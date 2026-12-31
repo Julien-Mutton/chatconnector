@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.whatsmcp.app">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.julienmutton.chatconnector">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- No backup: a copy of the WhatsApp session on a second phone would break both. The program
          must be extracted, because Android only runs programs from the app's library folder. -->
-    <application android:label="whatsMCP" android:icon="@drawable/icon" android:allowBackup="false"
+    <application android:label="ChatConnector" android:icon="@drawable/icon" android:allowBackup="false"
         android:extractNativeLibs="true" android:networkSecurityConfig="@xml/network"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
         <!-- A process of its own: Android ends the one with the web view whenever Google Play services restarts. -->
@@ -26,7 +26,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="whatsmcp" android:host="password" />
+                <data android:scheme="chatconnector" android:host="password" />
             </intent-filter>
         </activity>
         <service android:name=".ServerService" android:exported="false" android:foregroundServiceType="specialUse">

@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>whatsMCP</title>
+<title>ChatConnector</title>
 <style>
 :root { color-scheme: light dark; --bg: #f4f4f6; --surface: #fff; --ink: #1b1b1f; --muted: #5a5a63; --control: #85858f; --accent: #0e7a45; --on-accent: #fff; --warn: #8f4a00 }
 @media (prefers-color-scheme: dark) { :root { --bg: #131316; --surface: #1f1f24; --ink: #f2f2f5; --muted: #a6a6b0; --control: #777783; --accent: #34d17c; --on-accent: #07210f; --warn: #ffbe6b } }
@@ -20,7 +20,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background:
 code { overflow-wrap: anywhere }
 .warn { color: var(--warn); border: 1px solid; border-radius: .55rem; padding: .6rem 1rem }
 </style>
-<h1>whatsMCP</h1>{{end}}
+<h1>ChatConnector</h1>{{end}}
 
 {{define "password"}}{{with .Error}}<p role="alert" class="warn">{{.}}</p>{{end}}
 <label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label>{{end}}
@@ -33,33 +33,33 @@ code { overflow-wrap: anywhere }
 {{define "passkeys"}}{{template "head"}}
 <p>A passkey lets you log in with your fingerprint, face or device PIN. It is made for this device and only works on this address.</p>
 <form>
-<label>Your whatsMCP password<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+<label>Your ChatConnector password<input type="password" name="password" autocomplete="current-password" required autofocus></label>
 <button type="button" id="passkey-button" class="primary" data-does="create">Create a passkey</button>
 <p id="passkey-error" role="alert" class="warn" hidden></p>
 </form>
 <script src="/passkey.js" type="module"></script>{{end}}
 
 {{define "confirm"}}{{template "head"}}{{with .Error}}<p role="alert" class="warn">{{.}}</p>{{end}}
-<p>Your whatsMCP app asks you to confirm a change of its security settings.</p>
+<p>Your ChatConnector app asks you to confirm a change of its security settings.</p>
 <p class="warn">Continue only if you started this yourself, just now, in the app.</p>
 <form method="post" action="/confirm/{{.Link}}">{{template "use-passkey"}}</form>{{end}}
 
 {{define "forgot-help"}}<details>
 <summary>Forgot password?</summary>
-<p><strong>On the device where whatsMCP runs:</strong><br><a class="button" href="http://127.0.0.1:47321/forgot" target="_blank" rel="noreferrer">Set a new password</a></p>
-<p><strong>On any other device:</strong><br>go to the one where whatsMCP runs, open the app and choose Settings &rarr; Change password.</p>
+<p><strong>On the device where ChatConnector runs:</strong><br><a class="button" href="http://127.0.0.1:47321/forgot" target="_blank" rel="noreferrer">Set a new password</a></p>
+<p><strong>On any other device:</strong><br>go to the one where ChatConnector runs, open the app and choose Settings &rarr; Change password.</p>
 <p class="muted">Then come back here and use the new password.</p>
 </details>{{end}}
 
 {{define "open-app"}}{{template "head"}}
-{{if eq .Path "/forgot"}}<p>You can set a new password in the whatsMCP app. If you forgot the old one, it can send a code to your WhatsApp.</p>
-{{else}}<p>The whatsMCP app shows what happened and what you can do.</p>{{end}}
-{{if .Android}}<a class="button" href="whatsmcp://password">Open whatsMCP</a>
-{{else}}<form method="post" action="{{.Path}}"><button class="primary">Open whatsMCP</button></form>{{end}}{{end}}
+{{if eq .Path "/forgot"}}<p>You can set a new password in the ChatConnector app. If you forgot the old one, it can send a code to your WhatsApp.</p>
+{{else}}<p>The ChatConnector app shows what happened and what you can do.</p>{{end}}
+{{if .Android}}<a class="button" href="chatconnector://password">Open ChatConnector</a>
+{{else}}<form method="post" action="{{.Path}}"><button class="primary">Open ChatConnector</button></form>{{end}}{{end}}
 
 {{define "app-opened"}}{{template "head"}}
-<p>The whatsMCP window is opening.{{if eq .Path "/forgot"}} Set the new password there, then go back to the page that asked for it.{{end}}</p>
-<p class="muted">No window? Open whatsMCP from your applications.{{if eq .Path "/forgot"}} Choose Settings &rarr; Change password.{{end}}</p>{{end}}
+<p>The ChatConnector window is opening.{{if eq .Path "/forgot"}} Set the new password there, then go back to the page that asked for it.{{end}}</p>
+<p class="muted">No window? Open ChatConnector from your applications.{{if eq .Path "/forgot"}} Choose Settings &rarr; Change password.{{end}}</p>{{end}}
 
 {{define "message"}}{{template "head"}}<p>{{.}}</p>{{end}}
 

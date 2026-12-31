@@ -69,7 +69,7 @@ func (h *health) notify(text string) {
 	if to == "" {
 		return
 	}
-	resp, err := httpClient.Post(to, "text/plain", strings.NewReader("whatsMCP: "+text))
+	resp, err := httpClient.Post(to, "text/plain", strings.NewReader("ChatConnector: "+text))
 	if err != nil {
 		slog.Error("alert not delivered", "err", err)
 		return

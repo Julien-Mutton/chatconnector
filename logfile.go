@@ -48,7 +48,7 @@ func (l *logFile) tail(lines int) (string, error) {
 }
 
 func startLog(dir string) *logFile {
-	l := &logFile{path: filepath.Join(dir, "whatsmcp.log")}
+	l := &logFile{path: filepath.Join(dir, "chatconnector.log")}
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(l, os.Stderr), nil)))
 	return l
 }

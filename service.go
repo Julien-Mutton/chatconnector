@@ -126,7 +126,7 @@ func (s *service) watch(ctx context.Context) {
 		case time.Since(lastOnline) > restartAfter:
 			s.stop(exitRestart)
 		case time.Since(lastOnline) > alertAfter:
-			s.health.set("whatsapp", "WhatsApp is disconnected; still retrying. Open whatsMCP to reconnect. "+s.whatsapp.LastError())
+			s.health.set("whatsapp", "WhatsApp is disconnected; still retrying. Open ChatConnector to reconnect. "+s.whatsapp.LastError())
 		}
 
 		if err := s.gate.rememberOwner(false); err != nil {

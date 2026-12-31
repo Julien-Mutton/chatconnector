@@ -3,8 +3,8 @@ import { cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { en, pt } from './text.mjs'
 
 const here = new URL('.', import.meta.url).pathname, out = process.argv[2]
-const site = 'https://julien-mutton.github.io/whatsMCP/', repo = 'https://github.com/Julien-Mutton/whatsMCP', files = repo + '/releases/latest/download/'
-const downloads = { windows: 'whatsMCP-windows.exe', mac: 'whatsMCP-macos.zip', android: 'whatsMCP-android.apk', linux: 'whatsMCP-linux-amd64' }
+const site = 'https://julien-mutton.github.io/chatconnector/', repo = 'https://github.com/Julien-Mutton/chatconnector', files = repo + '/releases/latest/download/'
+const downloads = { windows: 'ChatConnector-windows.exe', mac: 'ChatConnector-macos.zip', android: 'ChatConnector-android.apk', linux: 'ChatConnector-linux-amd64' }
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const each = (list, f) => list.map(f).join('\n')
 
@@ -12,7 +12,7 @@ const shape = v => Array.isArray(v) ? v.map(shape) : typeof v === 'object' ? Obj
 if (JSON.stringify(shape(en)) !== JSON.stringify(shape(pt))) throw new Error('text.mjs: the two languages do not have the same parts')
 
 const data = t => JSON.stringify({ '@context': 'https://schema.org', '@graph': [
-  { '@type': 'SoftwareApplication', name: 'whatsMCP', description: t.description, url: site + t.path, inLanguage: t.lang, image: `${site}img/og-${t.shots}.png`, screenshot: `${site}img/home-${t.shots}.webp`, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Windows, macOS, Linux, Android', downloadUrl: repo + '/releases/latest', license: 'https://www.gnu.org/licenses/gpl-3.0.html', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } },
+  { '@type': 'SoftwareApplication', name: 'ChatConnector', description: t.description, url: site + t.path, inLanguage: t.lang, image: `${site}img/og-${t.shots}.png`, screenshot: `${site}img/home-${t.shots}.webp`, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Windows, macOS, Linux, Android', downloadUrl: repo + '/releases/latest', license: 'https://www.gnu.org/licenses/gpl-3.0.html', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } },
   { '@type': 'FAQPage', inLanguage: t.lang, mainEntity: t.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
 ] }).replace(/</g, '\\u003c')
 
@@ -31,7 +31,7 @@ const page = t => {
 <link rel="alternate" hreflang="pt-BR" href="${site}pt-br/">
 <link rel="alternate" hreflang="x-default" href="${site}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="whatsMCP">
+<meta property="og:site_name" content="ChatConnector">
 <meta property="og:title" content="${esc(t.title)}">
 <meta property="og:description" content="${esc(t.description)}">
 <meta property="og:url" content="${site + t.path}">
@@ -52,7 +52,7 @@ const page = t => {
 <a class="skip" href="#content">${t.skip}</a>
 <div class="top">
 <header class="wide">
-  <a class="brand" href="./"><img src="${up}img/icon.svg" width="34" height="34" alt="">whatsMCP</a>
+  <a class="brand" href="./"><img src="${up}img/icon.svg" width="34" height="34" alt="">ChatConnector</a>
   <nav>
     <a href="#how">${t.nav.how}</a><a href="#setup">${t.nav.setup}</a><a href="#download">${t.nav.download}</a><a href="#questions">${t.nav.questions}</a>
   </nav>
@@ -96,7 +96,7 @@ const page = t => {
 <section class="tint" id="download"><div class="wide">
   <h2>${t.downloadTitle}</h2>
   <p>${t.downloadLead}</p>
-  <ul class="systems">${each(Object.entries(t.systems), ([id, [name, text]]) => `<li data-system="${id}"><div><h3>${name}</h3><p>${text}</p>${id === 'linux' ? `<p><a href="${files}whatsMCP-linux-arm64">${t.arm}</a></p>` : ''}</div><a class="button" href="${files + downloads[id]}" aria-label="${esc(t.downloadFor + name)}">${t.get}</a></li>`)}</ul>
+  <ul class="systems">${each(Object.entries(t.systems), ([id, [name, text]]) => `<li data-system="${id}"><div><h3>${name}</h3><p>${text}</p>${id === 'linux' ? `<p><a href="${files}ChatConnector-linux-arm64">${t.arm}</a></p>` : ''}</div><a class="button" href="${files + downloads[id]}" aria-label="${esc(t.downloadFor + name)}">${t.get}</a></li>`)}</ul>
   <p><a href="${repo}/releases">${t.allFiles}</a></p>
 </div></section>
 <section class="wide" id="risks">

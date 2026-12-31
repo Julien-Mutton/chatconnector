@@ -732,7 +732,7 @@ func TestConfirmWithCode(t *testing.T) {
 func TestPasskeys(t *testing.T) {
 	f := newFixture(t)
 	u, _ := url.Parse(f.publicURL)
-	site := virtualwebauthn.RelyingParty{Name: "whatsMCP", ID: u.Hostname(), Origin: f.publicURL}
+	site := virtualwebauthn.RelyingParty{Name: "ChatConnector", ID: u.Hostname(), Origin: f.publicURL}
 	device, key := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
 
 	if resp, _ := f.post("/passkeys/begin", url.Values{"password": {"wrong"}}); resp.StatusCode != 403 {
@@ -843,7 +843,7 @@ func TestUpdate(t *testing.T) {
 	defer server.Close()
 	defer func(v string) { version = v }(version)
 	version = "v1.0.0"
-	exe := filepath.Join(t.TempDir(), "whatsMCP")
+	exe := filepath.Join(t.TempDir(), "ChatConnector")
 	if err := os.WriteFile(exe, []byte("old program"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -924,7 +924,7 @@ func TestAutostart(t *testing.T) {
 	if autostartEnabled() {
 		t.Fatal("already enabled; not touching it")
 	}
-	if err := setAutostart(true, filepath.Join(t.TempDir(), "with space", "whatsMCP")); err != nil {
+	if err := setAutostart(true, filepath.Join(t.TempDir(), "with space", "ChatConnector")); err != nil {
 		t.Error(err)
 	}
 	if !autostartEnabled() {
@@ -937,5 +937,22 @@ func TestAutostart(t *testing.T) {
 	}
 	if autostartEnabled() {
 		t.Error("still enabled")
+	}
+}
+
+func TestDataStaysInTheFolderWithTheOldName(t *testing.T) {
+	home := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "AppData"} {
+		t.Setenv(name, home)
+	}
+	if dir, err := dataDir(); err != nil || filepath.Base(dir) != "ChatConnector" {
+		t.Fatal(dir, err)
+	}
+	base, _ := os.UserConfigDir()
+	if err := os.Mkdir(filepath.Join(base, "whatsMCP"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if dir, err := dataDir(); err != nil || filepath.Base(dir) != "whatsMCP" {
+		t.Fatal(dir, err)
 	}
 }

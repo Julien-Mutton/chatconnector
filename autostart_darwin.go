@@ -16,6 +16,7 @@ func agentPath() (string, error) {
 	return filepath.Join(home, "Library", "LaunchAgents", "com.whatsmcp.app.plist"), err
 }
 
+// The entry has the app's old name, so that one made before version 1.5 can still be switched off.
 func autostartEnabled() bool {
 	path, err := agentPath()
 	if err != nil {

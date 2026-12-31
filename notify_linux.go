@@ -24,8 +24,8 @@ func notifyUser(text string, open func()) error {
 	}
 	var id uint32
 	const important = byte(2) // stays on the screen until the owner has seen it
-	err = bus.Object(name, "/org/freedesktop/Notifications").Call(name+".Notify", 0, "whatsMCP", uint32(0), "whatsmcp", "whatsMCP",
-		html.EscapeString(text), []string{"default", "Open whatsMCP"}, map[string]dbus.Variant{"urgency": dbus.MakeVariant(important)}, int32(-1)).Store(&id)
+	err = bus.Object(name, "/org/freedesktop/Notifications").Call(name+".Notify", 0, "ChatConnector", uint32(0), "chatconnector", "ChatConnector",
+		html.EscapeString(text), []string{"default", "Open ChatConnector"}, map[string]dbus.Variant{"urgency": dbus.MakeVariant(important)}, int32(-1)).Store(&id)
 	if err != nil {
 		bus.Close()
 		return err

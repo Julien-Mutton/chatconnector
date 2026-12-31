@@ -1,4 +1,4 @@
-package com.whatsmcp.app;
+package io.github.julienmutton.chatconnector;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -9,7 +9,7 @@ import java.io.File;
 public class StartReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (new File(context.getFilesDir(), ".config/whatsMCP/autostart").exists())
+        if (new File(context.getFilesDir(), ".config/ChatConnector/autostart").exists())
             context.startForegroundService(new Intent(context, ServerService.class));
     }
 }

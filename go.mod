@@ -1,4 +1,4 @@
-module whatsmcp
+module chatconnector
 
 go 1.27.5
 

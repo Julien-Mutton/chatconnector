@@ -55,7 +55,7 @@ func main() {
 	names := func(text string) string { return strings.Join(users[text], "\n") }
 	texts := slices.SortedFunc(maps.Keys(users), func(a, b string) int { return strings.Compare(names(a)+a, names(b)+b) })
 	var file strings.Builder
-	file.WriteString("whatsMCP is free software under the GNU General Public License, version 3, without any warranty.\nIts source code is at https://github.com/Julien-Mutton/whatsMCP\n\nIt contains the libraries below. Each one is followed by its license.\n")
+	file.WriteString("ChatConnector is free software under the GNU General Public License, version 3, without any warranty.\nIts source code is at https://github.com/Julien-Mutton/chatconnector\n\nIt contains the libraries below. Each one is followed by its license.\n")
 	for _, text := range texts {
 		fmt.Fprintf(&file, "\n%s\n%s\n\n%s\n", strings.Repeat("=", 80), names(text), text)
 	}

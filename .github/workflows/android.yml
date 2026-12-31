@@ -42,7 +42,7 @@ jobs:
         run: |
           export KEYSTORE=$RUNNER_TEMP/key.p12
           base64 -d <<<"$KEYSTORE_BASE64" >"$KEYSTORE"
-          packaging/android/build.sh "$GITHUB_REF_NAME" whatsMCP-android.apk arm64
+          packaging/android/build.sh "$GITHUB_REF_NAME" ChatConnector-android.apk arm64
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/tags/v')
-        with: { name: android-app, path: whatsMCP-android.apk, if-no-files-found: error }
+        with: { name: android-app, path: ChatConnector-android.apk, if-no-files-found: error }

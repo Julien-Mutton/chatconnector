@@ -11,6 +11,7 @@ const (
 	runKey        = `Software\Microsoft\Windows\CurrentVersion\Run`
 )
 
+// The entry has the app's old name, so that one made before version 1.5 can still be switched off.
 func autostartEnabled() bool {
 	key, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
 	if err != nil {
