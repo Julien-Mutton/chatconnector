@@ -884,6 +884,28 @@ func TestLogStaysSmall(t *testing.T) {
 	}
 }
 
+func TestNgrokToken(t *testing.T) {
+	for _, pasted := range []string{"2abc_DEF", " 2abc_DEF\n", "ngrok config add-authtoken 2abc_DEF"} {
+		if got, err := ngrokToken(pasted); got != "2abc_DEF" || err != nil {
+			t.Errorf("%q: %q %v", pasted, got, err)
+		}
+	}
+	if _, err := ngrokToken(" "); err == nil {
+		t.Error("an empty token was accepted")
+	}
+}
+
+// Asks the real ngrok, so it only runs when asked to.
+func TestNgrokRefusesAWrongToken(t *testing.T) {
+	if os.Getenv("TEST_AUTOSTART") == "" {
+		t.Skip("set TEST_AUTOSTART=1 to run it")
+	}
+	start := time.Now()
+	if err := checkNgrok(t.Context(), "2wrong"); err == nil || !strings.Contains(err.Error(), "does not accept this authtoken") || time.Since(start) > 15*time.Second {
+		t.Errorf("%v after %v", err, time.Since(start))
+	}
+}
+
 // Shows a real notification, so it only runs when asked to.
 func TestNotification(t *testing.T) {
 	if os.Getenv("TEST_AUTOSTART") == "" {

@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
                 if ("127.0.0.1".equals(request.getUrl().getHost())) return false;
                 Intent page = new Intent(Intent.ACTION_VIEW, request.getUrl());
                 atTailscale = "login.tailscale.com".equals(request.getUrl().getHost());
-                if (atTailscale) {
+                if (atTailscale || "dashboard.ngrok.com".equals(request.getUrl().getHost())) {
                     // Asks the browser for a page on top of this app (a custom tab). Google refuses sign-ins inside a web view.
                     Bundle tab = new Bundle();
                     tab.putBinder("android.support.customtabs.extra.SESSION", null);

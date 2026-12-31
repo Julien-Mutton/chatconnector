@@ -32,6 +32,7 @@ type config struct {
 	NtfyURL      string    `json:"ntfy_url"`
 	Callbacks    []string  `json:"allowed_callbacks"`
 	Quiet        bool      `json:"no_notifications"`
+	NgrokToken   string    `json:"ngrok_token"` // set: ngrok gives the address and not Tailscale
 	AutoSend     bool      `json:"send_without_approval"`
 	Owner        string    `json:"owner"` // the WhatsApp number that may receive codes
 	PasskeyUser  []byte    `json:"passkey_user"`

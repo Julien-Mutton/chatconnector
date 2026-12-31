@@ -196,6 +196,36 @@ const askAlerts = () => dialog('Alerts on your phone', (close, cancel) => {
       h('label', 'Address', { for: 'alerts' }), input, h('div.actions', cancel, h('button.primary', 'Turn on')))]
 })
 
+// Switching the address service needs proof once there is a WhatsApp to protect.
+const ownerOnly = next => state.whatsapp.linked ? confirmFirst(next) : next()
+
+const newAddress = () => state.tunnel.url && h('p.notice.warn', 'Your address changes. Connect your AI apps again with the new one, and add your passkeys again.')
+
+const askNgrok = () => ownerOnly(() => dialog('Use ngrok for the address', (close, cancel) => {
+  const error = h('p.error', { id: 'ng-error', role: 'alert' })
+  const token = h('input', { id: 'ng-token', type: 'password', autocomplete: 'off', spellcheck: 'false', required: true, 'aria-describedby': 'ng-error' })
+  return [
+    h('details', { open: true }, h('summary', 'Before you choose ngrok'), h('ul',
+      h('li', 'ngrok’s servers decrypt what passes through, so ngrok could read it. With Tailscale only this ' + here() + ' can.'),
+      h('li', 'In a browser, ngrok shows its own warning first. Press ', h('strong', 'Visit'), ' to go on to your page.'),
+      h('li', 'The free plan allows 20,000 requests and 1 GB a month.'))),
+    newAddress(),
+    h('ol.steps',
+      guideStep('Create a free account', [h('p', 'No card is needed.'), link('Open ngrok', 'https://dashboard.ngrok.com/signup', '.button')]),
+      guideStep('Copy your authtoken', [h('p', 'It is a long line of letters and numbers.'), link('Show my authtoken', 'https://dashboard.ngrok.com/get-started/your-authtoken', '.button')], shot('Your Authtoken', '••••••••••••', '*Copy')),
+      guideStep('Paste it here', h('form', { onsubmit: async e => {
+        e.preventDefault()
+        const result = await act(e.submitter, 'use-ngrok', { token: token.value }, 'ngrok accepted it. Restarting…')
+        if (result === true) close(); else error.textContent = result
+      } }, h('label', 'Authtoken', { for: 'ng-token' }), token, error, h('div.actions', cancel, h('button.primary', 'Connect')))))]
+}))
+
+const askTailscale = () => ownerOnly(() => dialog('Use Tailscale for the address', (close, cancel) => [
+  h('p', 'After a restart, the home page shows how to sign in. Your ngrok authtoken is deleted from this ' + here() + '.'), newAddress(),
+  h('div.actions', cancel, h('button.primary', 'Use Tailscale', { type: 'button', onclick: async e => { if (await act(e.currentTarget, 'use-tailscale', {}, 'Restarting…') === true) close() } }))]))
+
+const switchService = () => state.tunnel.provider === 'ngrok' ? does('Use Tailscale instead', askTailscale) : does('Use ngrok instead', askNgrok)
+
 /* ---------- Home steps ---------- */
 
 const setup = {
@@ -207,9 +237,10 @@ const setup = {
         t.login_url ? link('Sign in to Tailscale', t.login_url, '.button.primary') : h('p.muted', 'Preparing the sign-in link…')],
       enable: [h('p.muted', 'Step 2 of 2'), h('p', 'You are signed in. Now allow the public address once. Tailscale calls it Funnel.'),
         t.error && h('p.error', t.error), t.enable_url && link('Allow the public address', t.enable_url, '.button.primary')],
-      error: [h('p.error', t.error), h('p.muted', 'whatsMCP keeps trying. If this stays, restart it or look at the Log.'), button('Restart whatsMCP', 'restart', {}, 'Restarting…', '.primary')],
+      error: [h('p.error', t.error), h('p.muted', 'whatsMCP keeps trying. If this stays, restart it or look at the Log.'), h('div.row', button('Restart whatsMCP', 'restart', {}, 'Restarting…', '.primary'), t.provider === 'ngrok' && does('Enter another authtoken', askNgrok))],
     }[t.state] || [h('p.muted', 'Starting. This takes a few seconds…')]
-    return h('section.card.pad', h('h2', 'Get your public address'), body, t.state !== 'error' && h('p.muted', state.mobile ? 'When you finish there, this app opens again automatically. If it does not, close the Tailscale page.' : 'This page continues by itself.'))
+    return h('section.card.pad', h('h2', 'Get your public address'), body, ['login', 'enable'].includes(t.state) && h('p.muted', state.mobile ? 'When you finish there, this app opens again automatically. If it does not, close the Tailscale page.' : 'This page continues by itself.'),
+      h('div.other', h('p.muted', t.provider === 'ngrok' ? 'Your address comes from ngrok.' : 'You do not want Tailscale, or it does not work?'), switchService()))
   },
   whatsapp: () => {
     const image = h('img.qr', { alt: 'QR code to scan with WhatsApp' })
@@ -381,6 +412,7 @@ function settings() {
       state.passkeys.map(k => item(k.name, 'Passkey added ' + new Date(k.added).toLocaleDateString(undefined, { dateStyle: 'long' }),
         does('Remove', () => confirmFirst(() => ask('Remove this passkey?', 'That device can then only log in with the password.', 'Remove', 'remove-passkey', 'Removed', { id: k.id })), '.danger'))),
       item('Public address', url || 'Not set up yet', url && does('Copy', async () => { await navigator.clipboard.writeText(url); say('Address copied') })),
+      item('Address service', tunnel.provider === 'ngrok' ? 'ngrok' : 'Tailscale', switchService()),
       tunnel.expires && item('Tailscale sign-in', 'Valid until ' + new Date(tunnel.expires).toLocaleDateString(undefined, { dateStyle: 'long' }) + '. You are warned two weeks before',
         tunnel.login_url ? link('Open sign-in page', tunnel.login_url, '.button.primary') : button('Renew', 'renew', {}, 'Preparing the sign-in page…')),
       (s.callbacks || []).map(uri => item('Extra app you allowed', uri, button('Remove', 'disallow-callback', { uri }, 'Removed', '.danger')))),

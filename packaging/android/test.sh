@@ -66,13 +66,14 @@ for page in Connect Settings; do
   adb shell input keyevent KEYCODE_BACK; adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 3
   adb shell input tap $x $((h * 93 / 100)); sleep 2; shot "tab-$page"
 done
+curl -s -m 30 -b "$jar" "$site/api/use-ngrok" -d '{"token":"2wrong"}' | grep -q 'does not accept this authtoken' && echo "ok: ngrok is reached and refuses a wrong key" || { echo "FAILED: ngrok"; exit 1; }
 api test-notification '{}' >/dev/null
 wait_for 5 'adb shell dumpsys notification --noredact | grep -q "This is a test"' "a notification appears"
 
 api restart '{}' >/dev/null; sleep 3
 wait_for 30 'state "s[\"version\"]" >/dev/null' "after a restart the window still has access"
 
-adb shell "run-as $app sh -c 'kill -9 \$(pgrep -f libwhatsmcp.so | tail -1)'"; sleep 1
+adb shell "run-as $app sh -c 'kill -9 \$(pgrep libwhatsmcp | tail -1)'"; sleep 1
 wait_for 30 "$answers" "it comes back after a crash"
 
 adb shell input keyevent KEYCODE_SLEEP; adb shell dumpsys battery unplug >/dev/null; adb shell dumpsys deviceidle force-idle >/dev/null; sleep 45

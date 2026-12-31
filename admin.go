@@ -146,10 +146,12 @@ func (s *service) adminRoutes() http.Handler {
 	private.HandleFunc("GET /api/qr", s.qrAPI)
 	private.HandleFunc("GET /api/log", s.logAPI)
 	for path, action := range map[string]func(context.Context, map[string]string) (any, error){
-		"password": s.passwordAction,
-		"pair":     s.pairAction,
-		"unlink":   s.unlinkAction,
-		"renew":    func(ctx context.Context, _ map[string]string) (any, error) { return nil, s.tunnel.renew(ctx) },
+		"password":      s.passwordAction,
+		"pair":          s.pairAction,
+		"unlink":        s.unlinkAction,
+		"renew":         func(ctx context.Context, _ map[string]string) (any, error) { return nil, s.tunnel.renew(ctx) },
+		"use-ngrok":     s.useNgrokAction,
+		"use-tailscale": s.useTailscaleAction,
 		"autostart": func(_ context.Context, in map[string]string) (any, error) {
 			return nil, setAutostart(in["on"] == "true", s.exe)
 		},
@@ -306,6 +308,39 @@ func (s *service) confirmed(action func(context.Context, map[string]string) (any
 		}
 		return action(ctx, in)
 	}
+}
+
+// changeProvider restarts with another address service. Whoever controls that service's account
+// controls the address, so once WhatsApp is linked only the owner may change it.
+func (s *service) changeProvider(token string) error {
+	if err := s.set.update(func(c *config) { c.NgrokToken = token }); err != nil {
+		return err
+	}
+	s.stop(exitRestart)
+	return nil
+}
+
+func (s *service) mayChangeProvider() bool { return !s.whatsapp.Paired() || s.gate.isConfirmed() }
+
+func (s *service) useNgrokAction(ctx context.Context, in map[string]string) (any, error) {
+	if !s.mayChangeProvider() {
+		return nil, errConfirm
+	}
+	token, err := ngrokToken(in["token"])
+	if err != nil {
+		return nil, err
+	}
+	if err := checkNgrok(ctx, token); err != nil {
+		return nil, err
+	}
+	return nil, s.changeProvider(token)
+}
+
+func (s *service) useTailscaleAction(context.Context, map[string]string) (any, error) {
+	if !s.mayChangeProvider() {
+		return nil, errConfirm
+	}
+	return nil, s.changeProvider("")
 }
 
 func (s *service) approvalAction(ctx context.Context, in map[string]string) (any, error) {

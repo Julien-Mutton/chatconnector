@@ -19,6 +19,8 @@ The warnings appear because the app is not signed with a paid developer certific
 
 The app opens a window and walks you through four steps: choose a password, sign in to Tailscale for a free permanent address, scan a QR code with WhatsApp, and connect your AI app with an illustrated guide. In **Settings** you can make it start with the computer, change the password, update, restart, and set up alerts on your phone. **Log** shows what went wrong.
 
+If you do not want Tailscale, choose **Use ngrok instead** during the setup or in **Settings**. It needs a free ngrok account. ngrok decrypts the traffic on its servers, Tailscale does not. Its free plan allows 20,000 requests and 1 GB a month. Changing the service changes the address, so AI apps have to be connected again.
+
 When WhatsApp disconnects for more than two minutes, gets unlinked, or the address stops working, a notification appears on the computer or phone that runs whatsMCP. The home screen then offers **Reconnect now** and **Link again**.
 
 On Android the server runs on the phone itself. That works best on a spare phone that stays on the charger: some makers stop background apps anyway. If WhatsApp is on the same phone, link it with a typed code instead of the QR code. Updates are downloaded and installed by hand.

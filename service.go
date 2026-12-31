@@ -41,6 +41,10 @@ func newService(ctx context.Context, dir string, log *logFile) (*service, error)
 	if s.whatsapp, err = newWhatsapp(ctx, dir, s.store, s.health, func() { s.stop(exitRestart) }); err != nil {
 		return nil, err
 	}
+	s.tunnel.state.Provider = "tailscale"
+	if s.set.get().NgrokToken != "" {
+		s.tunnel.state.Provider = "ngrok"
+	}
 	s.gate = &gate{set: s.set, send: s.whatsapp.SendSelf, account: s.whatsapp.Account}
 	if s.key, err = loadKey(dir); err != nil {
 		return nil, err
@@ -89,9 +93,14 @@ func (s *service) runTunnel(ctx context.Context) {
 			return
 		}
 	}
-	s.tunnel.run(ctx, s.dir, s.health, func(publicURL string) http.Handler {
+	site := func(publicURL string) http.Handler {
 		return (&app{publicURL: publicURL, set: s.set, store: s.store, health: s.health, wa: s.whatsapp, blocked: s.blocked, gate: s.gate}).routes()
-	})
+	}
+	if token := s.set.get().NgrokToken; token != "" {
+		s.tunnel.runNgrok(ctx, token, site)
+		return
+	}
+	s.tunnel.run(ctx, s.dir, s.health, site)
 }
 
 // watch checks everything once a minute. It restarts the server when WhatsApp stays

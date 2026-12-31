@@ -15,7 +15,8 @@ import (
 const renewBefore = 14 * 24 * time.Hour
 
 type tunnelState struct {
-	State     string `json:"state"` // off, starting, login, enable, online, error
+	Provider  string `json:"provider"` // tailscale or ngrok
+	State     string `json:"state"`    // off, starting, login, enable, online, error
 	URL       string `json:"url"`
 	LoginURL  string `json:"login_url"`
 	EnableURL string `json:"enable_url"`
@@ -23,8 +24,8 @@ type tunnelState struct {
 	Expires   string `json:"expires"`
 }
 
-// tunnel gives the server a permanent public https address through Tailscale
-// Funnel, which runs inside this program: nothing to install, no open ports.
+// tunnel gives the server a permanent public https address through Tailscale Funnel or, if the
+// owner chose it, ngrok. Both run inside this program: nothing to install, no open ports.
 type tunnel struct {
 	mu     sync.Mutex
 	state  tunnelState
