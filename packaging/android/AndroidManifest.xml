@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
     <!-- No backup: a copy of the WhatsApp session on a second phone would break both. The program
          must be extracted, because Android only runs programs from the app's library folder. -->
     <application android:label="ChatConnector" android:icon="@drawable/icon" android:allowBackup="false"

@@ -51,7 +51,7 @@ adb shell "run-as $app sh -c 'kill -9 \$(pidof $app:window)'"; sleep 2
 [ -n "$server" ] && [ "$(adb shell pgrep libchatconn | tr '\n' ' ')" = "$server" ] && echo "ok: the server keeps running when Android ends the window" || { echo "FAILED: the server ended with the window"; exit 1; }
 adb shell am start -W -n $app/.MainActivity >/dev/null
 # Google Play services restarts now and then on a new phone and closes the window with it.
-wait_for 15 "in_page 'document.querySelector(\"#step a.button\").click()' || { adb shell am start -W -n $app/.MainActivity >/dev/null; false; }" "the sign-in button can be pressed"
+wait_for 15 "in_page 'document.querySelector(\"#step form .primary\").click(); document.querySelector(\"#step a.primary\").click()' || { adb shell am start -W -n $app/.MainActivity >/dev/null; false; }" "Tailscale can be chosen and its sign-in pressed"
 wait_for 10 'on_top chrome' "the Tailscale sign-in opens in the browser"
 sleep 5; shot 2-sign-in
 # Nobody can sign in here, so the window is told that it happened.
@@ -61,17 +61,14 @@ sleep 1; shot 2-signed-in
 in_page 'location.reload()'
 wait_for 30 'api qr >/dev/null' "WhatsApp is reached and offers a QR code"
 sleep 3; shot 2-address
+in_page 'androidApp.whatsApps()'
+in_page 'if (androidApp.mayRun() !== true) throw "mayRun"'; echo "ok: the page can ask Android about WhatsApp and the battery"
 
 adb shell am start -W -a android.intent.action.VIEW -d chatconnector://password >/dev/null
 sleep 6; shot 3-password
 
-for page in Connect Settings; do
-  adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 1
-  size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); w=${size%x*} h=${size#*x}
-  [ $page = Connect ] && x=$((w * 3 / 8)) || x=$((w * 5 / 8))
-  adb shell input keyevent KEYCODE_BACK; adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 3
-  adb shell input tap $x $((h * 93 / 100)); sleep 2; shot "tab-$page"
-done
+adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 2
+for page in connect settings settings/about; do in_page "document.querySelector('dialog')?.close(); location.hash = '$page'"; sleep 2; shot "tab-${page#*/}"; done
 curl -s -m 30 -b "$jar" "$site/api/use-ngrok" -d '{"token":"2wrong"}' | grep -q 'does not accept this authtoken' && echo "ok: ngrok is reached and refuses a wrong key" || { echo "FAILED: ngrok"; exit 1; }
 api test-notification '{}' >/dev/null
 wait_for 5 'adb shell dumpsys notification --noredact | grep -q "This is a test"' "a notification appears"

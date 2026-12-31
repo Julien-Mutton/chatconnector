@@ -25,7 +25,7 @@ fi
 export KEYSTORE_PASSWORD
 IFS=. read -r major minor patch <<<"$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' <<<"$version" || echo 0.0.1)"
 
-cp -r "$here/res/." "$work/res"; cp "$root/packaging/icon.png" "$work/res/drawable/icon.png"
+cp -r "$here/res/." "$work/res"
 "$tools/aapt2" compile --dir "$work/res" -o "$work/res.zip"
 "$tools/aapt2" link "${debug[@]}" -I "$platform" --manifest "$here/AndroidManifest.xml" --java "$work/gen" \
   --version-code $((major * 10000 + minor * 100 + patch)) --version-name "$version" -o "$work/app.apk" "$work/res.zip"

@@ -12,7 +12,7 @@ const shape = v => Array.isArray(v) ? v.map(shape) : typeof v === 'object' ? Obj
 if (JSON.stringify(shape(en)) !== JSON.stringify(shape(pt))) throw new Error('text.mjs: the two languages do not have the same parts')
 
 const data = t => JSON.stringify({ '@context': 'https://schema.org', '@graph': [
-  { '@type': 'SoftwareApplication', name: 'ChatConnector', description: t.description, url: site + t.path, inLanguage: t.lang, image: `${site}img/og-${t.shots}.png`, screenshot: `${site}img/home-${t.shots}.webp`, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Windows, macOS, Linux, Android', downloadUrl: repo + '/releases/latest', license: 'https://www.gnu.org/licenses/gpl-3.0.html', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } },
+  { '@type': 'SoftwareApplication', name: 'ChatConnector', alternateName: 'WhatsApp MCP connector', description: t.description, url: site + t.path, inLanguage: t.lang, image: `${site}img/og-${t.shots}.png`, screenshot: `${site}img/home-${t.shots}.webp`, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Windows, macOS, Linux, Android', downloadUrl: repo + '/releases/latest', license: 'https://www.gnu.org/licenses/gpl-3.0.html', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } },
   { '@type': 'FAQPage', inLanguage: t.lang, mainEntity: t.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
 ] }).replace(/</g, '\\u003c')
 

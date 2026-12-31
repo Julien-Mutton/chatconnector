@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         window = new WebView(this);
         window.getSettings().setJavaScriptEnabled(true);
+        window.getSettings().setDomStorageEnabled(true); // remembers “Not now”
         window.getSettings().setJavaScriptCanOpenWindowsAutomatically(true); // to open the passkey page in the browser
         window.addJavascriptInterface(new App(), "androidApp");
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0); // for test.sh
@@ -93,9 +94,6 @@ public class MainActivity extends Activity {
         screen.addView(window);
         screen.addView(loading, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         setContentView(screen);
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
-        if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
-            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
         open(getIntent());
     }
 
@@ -143,6 +141,16 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** The answer about notifications. The question about the battery comes after it. */
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        askForBattery();
+    }
+
+    private void askForBattery() {
+        startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+    }
+
     /** A color of the phone's own palette, which follows the wallpaper since Android 12. */
     private int color(String name, int before12) {
         int id = Build.VERSION.SDK_INT >= 31 ? getResources().getIdentifier(name, "color", "android") : 0;
@@ -170,6 +178,33 @@ public class MainActivity extends Activity {
         public void back() {
             if (atTailscale) startActivity(new Intent(MainActivity.this, MainActivity.class).putExtra("back", true)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        }
+
+        @JavascriptInterface
+        public boolean mayRun() {
+            return getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+        }
+
+        @JavascriptInterface
+        public void askToRun() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
+                else askForBattery();
+            });
+        }
+
+        /** The installed WhatsApp apps, separated by spaces. The names are in the manifest too. */
+        @JavascriptInterface
+        public String whatsApps() {
+            StringBuilder installed = new StringBuilder();
+            for (String name : new String[] {"com.whatsapp.w4b", "com.whatsapp"})
+                if (getPackageManager().getLaunchIntentForPackage(name) != null) installed.append(name).append(' ');
+            return installed.toString();
+        }
+
+        @JavascriptInterface
+        public void openWhatsApp(String name) {
+            startActivity(getPackageManager().getLaunchIntentForPackage(name));
         }
 
         @JavascriptInterface

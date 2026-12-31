@@ -31,7 +31,7 @@ The app opens a window and takes you through four steps:
 
 1. **Choose a password.** You use it to connect AI apps and approve messages.
 2. **Get a public address.** Sign in to Tailscale, which gives you a free one that stays the same.
-3. **Link WhatsApp** with a QR code, or with a typed code if WhatsApp is on the same phone.
+3. **Link WhatsApp** by scanning a QR code, or by typing a code in WhatsApp. On Android the code comes first, because a phone cannot scan its own screen.
 4. **Connect your AI app** with an illustrated guide.
 
 | App | What it needs |
@@ -43,7 +43,7 @@ The app opens a window and takes you through four steps:
 
 ### Tailscale or ngrok
 
-If you do not want Tailscale, choose **Use ngrok instead** during the setup or in **Settings**. Changing the service changes the address, so AI apps have to be connected again and passkeys added again.
+The setup asks which of the two you want. You can change it later in **Settings**, under **Address**. Changing the service changes the address, so AI apps have to be connected again and passkeys added again.
 
 | | Tailscale (main) | ngrok |
 |---|---|---|
@@ -70,7 +70,7 @@ A notification appears on the device that runs ChatConnector when WhatsApp disco
 Anyone can write you a message that tries to give orders to your AI, so the AI is not trusted to send:
 
 - By default no tool sends. The AI gets a link to a draft; you log in there, see the exact text and recipient, and approve or reject.
-- You can switch approval off under **Settings > Sending**. AI apps then send at once, in your name. Only messages with a link, address or number that someone sent you in a different chat still wait for you. A malicious message can trick an AI, so leave approval on unless you accept that risk.
+- You can switch approval off under **Settings**, under **Messages and login**. AI apps then send at once, in your name. Only messages with a link, address or number that someone sent you in a different chat still wait for you. A malicious message can trick an AI, so leave approval on unless you accept that risk.
 - Drafts go only to chats you have already written in: one chat per draft, at most 20 per hour, gone after an hour.
 - The page points out links and phone numbers, and says when one came from a different chat.
 - You log in with a password or with a passkey (fingerprint, face or device PIN), which a fake website cannot steal.
@@ -93,6 +93,6 @@ The website is in `site/`: the words are in `text.mjs`, and `node site/build.mjs
 
 ChatConnector is free software under the [GNU General Public License, version 3](LICENSE), without any warranty. You may use, change and share it. If you share a version of it, share its source code under the same license.
 
-It contains libraries by other people, under the GPL-3, MPL-2, Apache-2, MIT, BSD and ISC licenses. [ui/licenses.txt](ui/licenses.txt) lists all of them with their full texts, and the app shows it under **Settings > License**. After changing a dependency, run `go run ./packaging/licenses`.
+It contains libraries by other people, under the GPL-3, MPL-2, Apache-2, MIT, BSD and ISC licenses. [ui/licenses.txt](ui/licenses.txt) lists all of them with their full texts, and the app shows it under **Settings**, under **About**. After changing a dependency, run `go run ./packaging/licenses`.
 
 ChatConnector is an independent project. It is not affiliated with or endorsed by WhatsApp, Meta, Anthropic, OpenAI or Google.
