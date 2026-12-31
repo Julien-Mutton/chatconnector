@@ -1,6 +1,6 @@
 # ChatConnector: WhatsApp MCP server for Claude, ChatGPT and Gemini
 
-**Use your own WhatsApp from Claude, ChatGPT, Gemini and other AI apps.** ChatConnector is a free WhatsApp MCP server that you install as an app. Your AI apps can read, search and summarize your chats and prepare messages. Nothing is sent until you approve it, unless you switch that off. Everything runs on your own computer or phone, with no cloud service of ours behind it.
+**Use your own WhatsApp from Claude, ChatGPT, Gemini and other AI apps.** ChatConnector is a free WhatsApp MCP server that you install as an app. Your AI apps can read, search and summarize your chats, open photos and documents, understand voice messages, and prepare messages. Nothing is sent until you approve it, unless you switch that off. Everything runs on your own computer or phone, with no cloud service of ours behind it.
 
 [**Website**](https://julien-mutton.github.io/chatconnector/) · [**Site em português**](https://julien-mutton.github.io/chatconnector/pt-br/) · [**Download**](#install) · [**Risks**](#know-this-first)
 
@@ -66,6 +66,18 @@ The server runs on the phone itself. That works best on a spare phone that stays
 
 Start it with `--background`. Then run it again with `--link` and open the printed address through `ssh -L 47321:127.0.0.1:47321 you@server`.
 
+## Photos, documents and voice messages
+
+Ask your AI app about a file the way you would ask about a message: “what does the contract Ana sent say?”
+
+- **Photos** are shown to the AI as pictures.
+- **PDF, Word, Excel, PowerPoint and text files** are read as text. Scanned PDF pages are shown as pictures.
+- **Voice messages** become text on your own device. Switch that on in **Settings**, under **Messages and login**, with **Understand voice messages**. It downloads a speech model of 190 MB once and needs a processor from about 2013 or a phone from about 2018. The sound stays on the device. The text can contain mistakes.
+
+The files are kept on the device that runs ChatConnector, like in WhatsApp. New ones are saved as they arrive, up to 64 MB each. Older ones are fetched when you ask for them, if WhatsApp or your phone still has them. Files in messages that arrived before version 1.8 cannot be opened at first. Unlink WhatsApp and link it again: WhatsApp then sends the recent part of your history once more, with its files. Videos cannot be opened, and view-once photos are never saved.
+
+**Delete**, next to **Saved messages** in the same place, removes all messages and files from ChatConnector and nothing from WhatsApp.
+
 ## When something breaks
 
 Most of the time you do nothing:
@@ -95,7 +107,9 @@ Anyone can write you a message that tries to give orders to your AI, so the AI i
 - By default no tool sends. The AI gets a link to a draft; you log in there, see the exact text and recipient, and approve or reject.
 - You can switch approval off under **Settings**, under **Messages and login**. AI apps then send at once, in your name. Messages with a link, address or number that someone sent you in a different chat still wait for you, and so do messages the AI itself marks as doubtful. A malicious message can trick an AI, so leave approval on unless you accept that risk.
 - Drafts go only to chats you have already written in: one chat per draft, at most 20 per hour, gone after an hour.
-- The page points out links and phone numbers, and says when one came from a different chat.
+- The page points out links and phone numbers, and says when one came from a different chat or document. After an AI app looked at a picture from a different chat, every link and number waits for you for an hour.
+- When a message waits for you, a notification opens the approval page. On a Mac it only tells you.
+- Files from strangers are opened in memory-safe code or, for PDFs, in a sandbox that cannot see your other files.
 - You log in with a password or with a passkey (fingerprint, face or device PIN), which a fake website cannot steal.
 - Changing the password, turning approval off or removing a passkey needs a confirmation: the current password, a passkey, or a one-time code sent to your own WhatsApp. The code only goes to the number ChatConnector was set up with, and AI apps cannot read it.
 - AI apps log in with OAuth 2.1 and PKCE. Apps that ChatConnector does not know have to be allowed in the window first.
@@ -104,11 +118,11 @@ Not covered: an AI that controls your browser or computer could press Approve wh
 
 ## Your data
 
-Messages, the WhatsApp session and the settings are in `%AppData%\ChatConnector` (Windows), `~/Library/Application Support/ChatConnector` (Mac) or `~/.config/ChatConnector` (Linux). On Android they are in the app's private storage and are deleted with the app. If you used whatsMCP before, a computer keeps the old folder name, `whatsMCP`. The folder gives full access to your WhatsApp. To move to another computer, quit the app, copy the folder, and never run both copies.
+Messages, files, the WhatsApp session and the settings are in `%AppData%\ChatConnector` (Windows), `~/Library/Application Support/ChatConnector` (Mac) or `~/.config/ChatConnector` (Linux). On Android they are in the app's private storage and are deleted with the app. If you used whatsMCP before, a computer keeps the old folder name, `whatsMCP`. The folder gives full access to your WhatsApp. To move to another computer, quit the app, copy the folder, and never run both copies.
 
 ## Develop
 
-Go only: `go test ./...` and `go build`. The window is plain HTML, CSS and JavaScript in `ui/`. The Portuguese texts are in `ui/pt.json`. The Android app in `packaging/android` wraps the same program; GitHub builds it and tests it on a virtual phone. Push a tag such as `v1.2.0` to publish a version.
+Go only: `go test ./...` and `go build`. Speech recognition is [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a program of its own: see [speech/README.md](speech/README.md). The window is plain HTML, CSS and JavaScript in `ui/`. The Portuguese texts are in `ui/pt.json`. The Android app in `packaging/android` wraps the same program; GitHub builds it and tests it on a virtual phone. Push a tag such as `v1.2.0` to publish a version.
 
 The website is in `site/`: the words are in `text.mjs`, and `node site/build.mjs dist` builds it. A push to `main` publishes it.
 
