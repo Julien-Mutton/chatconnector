@@ -101,7 +101,7 @@ func (s *service) watch(ctx context.Context) {
 			publicFails = 0
 			s.health.clear("public")
 		} else if publicFails++; publicFails >= maxPublicFails {
-			s.health.set("public", "AI apps cannot reach "+t.URL+". "+t.Error)
+			s.health.set("public", "This computer cannot open "+t.URL+". A new address can take about 15 minutes to work everywhere. "+t.Error)
 		}
 
 		if err := s.store.purge(); err != nil {

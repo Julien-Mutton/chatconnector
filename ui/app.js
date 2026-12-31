@@ -68,6 +68,10 @@ const icons = {
   computer: 'M3 4h18v12H3zM8 20h8M12 16v4',
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
   chat: 'M4 4h16v12H10l-6 5z',
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  connect: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  log: 'M5 4h14v16H5zM9 9h6M9 13h6',
 }
 
 function icon(name) {
@@ -83,43 +87,68 @@ function icon(name) {
 function line() {
   const { whatsapp: wa, tunnel, apps } = state
   const node = (pic, name, kind, text) => h('li' + (kind && '.' + kind), icon(pic), h('strong', name), h('span', text))
-  return h('ol.line',
+  return h('ol.line.card',
     node('phone', 'WhatsApp', wa.online ? 'ok' : wa.linked ? 'broken' : '', wa.online ? 'Connected' : wa.linked ? 'Reconnecting' : 'Not linked'),
-    node('computer', 'This computer', state.password ? 'ok' : '', state.password ? `${wa.messages.toLocaleString()} messages saved` : 'Needs a password'),
+    node('computer', 'This computer', state.password ? 'ok' : '', state.password ? 'Running' : 'Needs a password'),
     node('globe', 'Public address', tunnel.state === 'online' ? 'ok' : tunnel.state === 'error' ? 'broken' : '',
       { online: 'Online', error: 'Problem', login: 'Needs sign-in', enable: 'Needs your OK', starting: 'Starting…' }[tunnel.state] || 'Not set up'),
     node('chat', 'AI apps', apps.length ? 'ok' : '', apps.length ? `${apps.length} connected` : 'None yet'))
 }
 
-function passwordForm(first) {
+// A form for choosing a password. extra is shown next to the save button.
+function passwordForm(saveLabel, extra, saved) {
   const error = h('p.error', { id: 'pw-error', role: 'alert' })
-  const fresh = h('input', { id: 'pw-new', type: first ? 'text' : 'password', autocomplete: 'new-password', required: true, minlength: 12, 'aria-describedby': 'pw-error pw-hint', spellcheck: 'false' })
-  const current = h('input', { id: 'pw-current', type: 'password', autocomplete: 'current-password', required: true })
+  const input = h('input', { id: 'pw-new', type: 'password', autocomplete: 'new-password', required: true, minlength: 12, 'aria-describedby': 'pw-hint pw-error', spellcheck: 'false' })
+  const eye = h('button', 'Show', { type: 'button', 'aria-label': 'Show or hide the password', onclick: () => reveal(input.type === 'password') })
+  const reveal = on => { input.type = on ? 'text' : 'password'; eye.textContent = on ? 'Hide' : 'Show' }
   return h('form', { onsubmit: async e => {
     e.preventDefault()
-    const failed = await act(e.submitter, 'password', { current: current.value, new: fresh.value }, 'Password saved')
+    const failed = await act(e.submitter, 'password', { new: input.value }, 'Password saved')
     error.textContent = failed === true ? '' : failed
-    fresh.setAttribute('aria-invalid', failed !== true)
-    if (failed === true) { fresh.value = current.value = '' }
+    input.setAttribute('aria-invalid', failed !== true)
+    if (failed === true) saved?.()
   } },
-    !first && [h('label', 'Current password', { for: 'pw-current' }), current],
-    h('label', first ? 'Password' : 'New password', { for: 'pw-new' }), fresh,
-    h('p.muted', { id: 'pw-hint' }, first
-      ? 'At least 12 characters. Save it in your password manager: you type it when you connect an AI app and when you approve a message.'
-      : 'At least 12 characters. Changing it logs out every AI app and browser.'),
-    error,
-    h('div.row', h('button.primary', first ? 'Save password' : 'Change password'),
-      h('button', 'Suggest a strong one', { type: 'button', onclick: () => {
-        const letters = 'abcdefghijkmnpqrstuvwxyz23456789'
-        const pick = [...crypto.getRandomValues(new Uint8Array(20))].map(n => letters[n % 32]).join('')
-        fresh.type = 'text'
-        fresh.value = pick.match(/.{5}/g).join('-')
-        navigator.clipboard.writeText(fresh.value).then(() => say('Copied. Paste it into your password manager.'), () => say('Copy it into your password manager.'))
-      } })))
+    h('label', 'New password', { for: 'pw-new' }), h('div.reveal', input, eye),
+    h('p.muted', { id: 'pw-hint' }, 'At least 12 characters. ', h('a', 'Create a strong one for me', { href: '#', onclick: e => {
+      e.preventDefault()
+      const letters = 'abcdefghijkmnpqrstuvwxyz23456789'
+      input.value = [...crypto.getRandomValues(new Uint8Array(20))].map(n => letters[n % 32]).join('').match(/.{5}/g).join('-')
+      reveal(true)
+      navigator.clipboard.writeText(input.value).then(() => say('Copied. Save it in your password manager.'), () => say('Save it in your password manager.'))
+    } })),
+    error, h('div.actions', extra, h('button.primary', saveLabel)))
 }
 
+/* ---------- Dialogs ---------- */
+
+function dialog(title, build) {
+  const box = h('dialog', { 'aria-labelledby': 'dialog-title', onclose: () => box.remove() })
+  const cancel = h('button', 'Cancel', { type: 'button', onclick: () => box.close() })
+  box.append(...[h('h2', title, { id: 'dialog-title' }), build(() => box.close(), cancel)].flat().filter(Boolean))
+  document.body.append(box)
+  box.showModal()
+}
+
+const askPassword = () => dialog('Set a new password', (close, cancel) => [
+  h('p.muted', 'You do not need the old one. ', state.apps.length ? 'Your connected AI apps will ask for the new password.' : ''),
+  passwordForm('Save password', cancel, close)])
+
+const ask = (title, text, label, path, done) => dialog(title, (close, cancel) => [h('p', text), h('div.actions', cancel,
+  h('button.danger.primary', label, { type: 'button', onclick: async e => { if (await act(e.currentTarget, path, {}, done) === true) close() } }))])
+
+const askAlerts = () => dialog('Alerts on your phone', (close, cancel) => {
+  const random = [...crypto.getRandomValues(new Uint8Array(8))].map(n => n.toString(16).padStart(2, '0')).join('')
+  const input = h('input', { id: 'alerts', type: 'url', value: state.settings.alerts || 'https://ntfy.sh/whatsmcp-' + random })
+  return [h('p', 'Get a push message when WhatsApp disconnects or the address stops working.'),
+    h('ol', h('li', 'Install the free ', link('ntfy app', 'https://ntfy.sh'), ' on your phone.'), h('li', 'Subscribe there to this address. It was made up just for you, so keep it private.'), h('li', 'Press Turn on.')),
+    h('form', { onsubmit: async e => { e.preventDefault(); if (await act(e.submitter, 'alerts', { url: input.value.trim() }, 'Alerts are on') === true) close() } },
+      h('label', 'Address', { for: 'alerts' }), input, h('div.actions', cancel, h('button.primary', 'Turn on')))]
+})
+
+/* ---------- Home steps ---------- */
+
 const setup = {
-  password: () => h('section.panel', h('h2', 'Choose a password'), h('p', 'It protects your messages once this computer can be reached by your AI apps.'), passwordForm(true)),
+  password: () => h('section.card.pad', h('h2', 'Choose a password'), h('p.muted', 'You type it when you connect an AI app and when you approve a message.'), passwordForm('Continue')),
   address: () => {
     const t = state.tunnel
     const body = {
@@ -129,7 +158,7 @@ const setup = {
         t.error && h('p.error', t.error), t.enable_url && link('Allow the public address', t.enable_url, '.button.primary')],
       error: [h('p.error', t.error), h('p.muted', 'whatsMCP keeps trying. If this stays, restart it under Settings and look at the Log.')],
     }[t.state] || [h('p.muted', 'Starting. This takes a few seconds…')]
-    return h('section.panel', h('h2', 'Get your public address'), body, t.state !== 'error' && h('p.muted', 'This page continues by itself.'))
+    return h('section.card.pad', h('h2', 'Get your public address'), body, t.state !== 'error' && h('p.muted', 'This page continues by itself.'))
   },
   whatsapp: () => {
     const image = h('img.qr', { alt: 'QR code to scan with WhatsApp' })
@@ -145,7 +174,7 @@ const setup = {
     load(true)
     const code = h('p.code', { role: 'status' })
     const phone = h('input', { id: 'phone', type: 'tel', autocomplete: 'tel', placeholder: '+351 912 345 678', required: true })
-    return h('section.panel', h('h2', 'Link WhatsApp'), h('div.split', image, h('div',
+    return h('section.card.pad', h('h2', 'Link WhatsApp'), h('div.split', image, h('div',
       h('ol', h('li', 'Open WhatsApp on your phone.'), h('li', 'Tap ', h('strong', 'Linked devices'), ' (in the menu, or under Settings).'), h('li', 'Tap ', h('strong', 'Link a device'), ' and point the camera here.')),
       error,
       h('p.muted', 'This is not an official WhatsApp connection. WhatsApp does not allow it in its terms and could ban the number.'),
@@ -154,8 +183,8 @@ const setup = {
           h('label', 'Your WhatsApp number, with country code', { for: 'phone' }), phone, h('p', h('button', 'Get a code to type'))),
         code, h('p.muted', 'On the phone choose “Link with phone number instead” and type the code. It lasts about two minutes.')))))
   },
-  connect: () => h('section.panel', h('h2', 'Connect your first AI app'), h('p', 'WhatsApp and your address are ready. The guide shows every click, with the text to paste.'), h('a.button.primary', 'Open the guide', { href: '#connect' })),
-  done: () => h('section.panel', h('h2', 'Everything works'), h('p', 'Ask your AI app something like:'),
+  connect: () => h('section.card.pad', h('h2', 'Connect your first AI app'), h('p', 'WhatsApp and your address are ready. The guide shows every click, with the text to paste.'), h('a.button.primary', 'Open the guide', { href: '#connect' })),
+  done: () => h('section.card.pad', h('h2', 'Everything works'), h('p', 'Ask your AI app something like:'),
     h('ul', h('li', '“List my latest WhatsApp chats”'), h('li', '“Summarize my chat with Ana since Monday”'), h('li', '“Draft a reply to Ana saying I will be there at ten”')),
     h('p.muted', 'Drafts are never sent until you approve them.')),
 }
@@ -170,12 +199,13 @@ function step() {
 function home() {
   const now = step()
   return [
-    h('h1', now === 'done' ? 'Your WhatsApp is connected' : 'Set up whatsMCP'),
+    h('h1', now === 'done' ? 'Your WhatsApp is connected' : 'Let’s set things up'),
+    h('p.muted', now === 'done' ? `${state.whatsapp.messages.toLocaleString()} messages from ${state.whatsapp.chats} chats, kept on this computer.` : 'Four steps. You only do this once.'),
     line(),
     state.problems.map(p => h('p.notice.warn', p)),
     state.update.available && h('p.notice.warn', `Version ${state.update.latest} is ready. `, h('a', 'Update in Settings', { href: '#settings' })),
-    state.drafts.length > 0 && h('section', h('h2', 'Waiting for your approval'),
-      h('ul.list', state.drafts.map(d => h('li', 'Message to ' + (d.name || 'an unnamed chat'), link('Review message', d.url, '.button.primary'))))),
+    state.drafts.length > 0 && [h('p.group-title', 'Waiting for your approval'),
+      h('section.card', state.drafts.map(d => item('Message to ' + (d.name || 'an unnamed chat'), 'Not sent yet', link('Review', d.url, '.button.primary'))))],
     keptStep || h('div', { id: 'step' }, setup[now]()),
   ]
 }
@@ -186,7 +216,7 @@ function home() {
 function shot(title, ...rows) {
   return h('figure.shot', h('div', { role: 'img', 'aria-label': `${title}: use ${rows.filter(r => r[0] === '*').map(r => r.slice(1)).join(', ')}` },
     h('b', title), rows.map(r => r[0] === '*' ? h('i.here', r.slice(1)) : h('i', r))),
-    h('figcaption', 'Simplified drawing. Yellow is what you use.'))
+    h('figcaption', { hidden: true }, title))
 }
 
 const guideStep = (title, text, picture) => h('li', h('div', h('h3', title), text), picture || h('span'))
@@ -223,6 +253,8 @@ const guides = {
     loginStep(), tryStep('Ask:')],
 }
 let tab = 'Claude'
+const copyless = text => h('p', h('code', text))
+const appName = host => ({ 'claude.ai': 'Claude', 'claude.com': 'Claude', 'chatgpt.com': 'ChatGPT', localhost: 'An app on a computer', '127.0.0.1': 'An app on a computer' })[host] || host || 'Unknown app'
 
 function connect() {
   const url = state.tunnel.url && state.tunnel.url + '/mcp'
@@ -231,67 +263,54 @@ function connect() {
   const choose = name => { tab = name; draw(true); document.getElementById('tab-' + names.indexOf(name)).focus() }
   return [
     h('h1', 'Connect an AI app'),
-    state.blocked.length > 0 && h('section.panel', h('h2', 'An app was refused'), h('p', 'Allow it only if you tried to connect it yourself, just now. An app you allow can still not get in without your password.'),
-      h('ul.list', state.blocked.map(uri => h('li', h('code', uri), h('span.row', button('Allow', 'allow-callback', { uri }, 'Allowed. Connect again from the app.'), button('Dismiss', 'disallow-callback', { uri })))))),
+    h('p.muted', 'Choose your app and follow the steps. In the drawings, yellow is what you press or fill in.'),
+    state.blocked.length > 0 && h('section.card.pad', h('h2', 'An app was refused'), h('p', 'Allow it only if you tried to connect it yourself, just now. An app you allow can still not get in without your password.'),
+      state.blocked.map(uri => h('div', copyless(uri), h('div.row', button('Allow', 'allow-callback', { uri }, 'Allowed. Connect again from the app.', '.primary'), button('Dismiss', 'disallow-callback', { uri }))))),
     url ? [
-      h('p', 'Your address, the same for every app:'), copy(url),
       h('div.tabs', { role: 'tablist', 'aria-label': 'AI app', onkeydown: e => {
         const move = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
         if (move) choose(names[(names.indexOf(tab) + move + names.length) % names.length])
       } }, names.map((name, i) => h('button', name, { id: 'tab-' + i, type: 'button', role: 'tab', 'aria-selected': String(name === tab), tabindex: name === tab ? 0 : -1, 'aria-controls': 'guide', onclick: () => choose(name) }))),
-      h('div', { id: 'guide', role: 'tabpanel', 'aria-labelledby': 'tab-' + names.indexOf(tab) }, note && h('p.muted', note), h('ol.steps', steps)),
-    ] : h('section.panel', h('p', 'Your public address comes first.'), h('a.button.primary', 'Continue the setup', { href: '#home' })),
-    h('h2', 'Connected apps'),
-    state.apps.length ? h('ul.list', state.apps.map(a => h('li', a.host === 'localhost' || a.host === '127.0.0.1' ? 'An app on a computer' : a.host || 'Unknown app', button('Disconnect', 'disconnect-app', { client: a.client }, 'Disconnected', '.danger')))) : h('p.muted', 'None yet.'),
+      h('div.card.pad', { id: 'guide', role: 'tabpanel', 'aria-labelledby': 'tab-' + names.indexOf(tab) }, note && h('p.muted', note), h('ol.steps', steps)),
+    ] : h('section.card.pad', h('p', 'Your public address comes first.'), h('a.button.primary', 'Continue the setup', { href: '#home' })),
+    h('p.group-title', 'Connected apps'),
+    h('section.card', state.apps.length ? state.apps.map(a => item(appName(a.host), 'Can read messages and prepare drafts', button('Disconnect', 'disconnect-app', { client: a.client }, 'Disconnected', '.danger'))) : item('None yet', 'Apps appear here after they log in')),
   ]
 }
 
 /* ---------- Settings ---------- */
 
+// One line in a card: what it is on the left, one thing to do on the right.
+const item = (title, text, ...control) => h('div.item', h('div', h('strong', title), text && h('span', text)), control.length > 0 && h('div.row', control))
+const group = (title, ...items) => [h('p.group-title', title), h('section.card', items)]
+const does = (label, onclick, kind = '') => h('button' + kind, label, { type: 'button', onclick })
+
 function settings() {
   const { settings: s, update, tunnel, whatsapp } = state
-  const alerts = h('input', { id: 'alerts', type: 'url', placeholder: 'https://ntfy.sh/…', value: s.alerts })
+  const url = tunnel.url && tunnel.url + '/mcp'
   return [
     h('h1', 'Settings'),
-    h('h2', 'Start with the computer'),
-    h('label.check', h('input', { type: 'checkbox', checked: s.autostart, onchange: async e => {
-      const box = e.target
-      try { await api('autostart', { on: String(box.checked) }); say(box.checked ? 'whatsMCP will start by itself' : 'Turned off') } catch (err) { say(err.message) }
-      refresh()
-    } }), 'Start whatsMCP automatically'),
-    s.autostart_note && h('p.muted', s.autostart_note),
-
-    h('h2', 'Password'), state.password ? passwordForm(false) : h('p', h('a', 'Choose one on the Home page', { href: '#home' })),
-    h('details', h('summary', 'I forgot it'), h('p', 'Quit whatsMCP, delete the file settings.json in this folder and start again. Messages and WhatsApp stay; AI apps have to log in again.'), copy(s.folder)),
-
-    h('h2', 'Public address'),
-    tunnel.url ? copy(tunnel.url + '/mcp') : h('p.muted', 'Not set up yet.'),
-    tunnel.expires && h('p.muted', 'The Tailscale sign-in lasts until ' + new Date(tunnel.expires).toLocaleDateString() + '. You get a warning two weeks earlier. The address stays the same when you renew.'),
-    tunnel.state === 'online' && h('div.row', button('Renew sign-in', 'renew', {}, 'The link appears here in a moment'), tunnel.login_url && link('Open the sign-in page', tunnel.login_url, '.button.primary')),
-
-    h('h2', 'WhatsApp'),
-    whatsapp.linked ? [h('p', 'Linked. Unlink it to use another number. Saved messages stay on this computer.'),
-      h('button.danger', 'Unlink WhatsApp', { type: 'button', onclick: e => confirm('Unlink WhatsApp? You will have to scan a new QR code.') && act(e.target, 'unlink', {}, 'Unlinked. Restarting…') })]
-      : h('p', h('a', 'Link it on the Home page', { href: '#home' })),
-
-    h('h2', 'Alerts on your phone'),
-    h('p', 'Get a message when WhatsApp disconnects, the disk is full or the address stops working. Press “Create one” and save. Then install the free ', link('ntfy app', 'https://ntfy.sh'), ' on your phone and subscribe to the same address. Anyone who knows the address can read the alerts; they never contain messages.'),
-    h('form', { onsubmit: e => { e.preventDefault(); act(e.submitter, 'alerts', { url: alerts.value.trim() }, 'Saved') } },
-      h('label', 'ntfy address', { for: 'alerts' }), h('div.row', alerts,
-        h('button', 'Create one', { type: 'button', onclick: () => { alerts.value = 'https://ntfy.sh/whatsmcp-' + [...crypto.getRandomValues(new Uint8Array(8))].map(n => n.toString(16).padStart(2, '0')).join('') } }),
-        h('button.primary', 'Save'))),
-
-    s.callbacks?.length > 0 && [h('h2', 'Extra apps you allowed'), h('ul.list', s.callbacks.map(uri => h('li', h('code', uri), button('Remove', 'disallow-callback', { uri }, 'Removed', '.danger'))))],
-
-    h('h2', 'Version'),
-    h('p', `You have ${state.version}. `, update.available ? `Version ${update.latest} is ready.` : update.latest ? 'This is the newest version.' : ''),
-    update.error && h('p.error', update.error),
-    state.version === 'dev' ? h('p.muted', 'This is a test build. Updates work in downloaded versions.') :
-      update.available ? button('Update and restart', 'install-update', {}, 'Updated. Restarting…', '.primary') : button('Check for updates', 'check-update', {}, 'Checked'),
-
-    h('h2', 'Restart or quit'),
-    h('p', 'While whatsMCP is off, AI apps cannot reach your messages. Closing this window does not turn it off.'),
-    h('div.row', button('Restart', 'restart', {}, 'Restarting…'), h('button.danger', 'Quit', { type: 'button', onclick: e => confirm('Quit whatsMCP? AI apps lose access until you open it again.') && act(e.target, 'quit', {}, 'whatsMCP is off') })),
+    group('General',
+      item('Start with the computer', s.autostart_note || 'So your AI apps can always reach it', h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': 'Start with the computer', checked: s.autostart, onchange: async e => {
+        const on = e.target.checked
+        try { await api('autostart', { on: String(on) }); say(on ? 'whatsMCP will start by itself' : 'Turned off') } catch (err) { say(err.message) }
+        refresh()
+      } })),
+      item('Alerts on your phone', s.alerts ? 'On' : 'Off', s.alerts && button('Turn off', 'alerts', { url: '' }, 'Alerts are off'), does(s.alerts ? 'Show address' : 'Set up', askAlerts))),
+    group('Access',
+      state.password ? item('Password', 'Forgot it? Just set a new one', does('Change password', askPassword)) : item('Password', 'Not set yet', h('a.button', 'Set it up', { href: '#home' })),
+      item('Public address', url || 'Not set up yet', url && does('Copy', async () => { await navigator.clipboard.writeText(url); say('Address copied') })),
+      tunnel.expires && item('Tailscale sign-in', 'Valid until ' + new Date(tunnel.expires).toLocaleDateString(undefined, { dateStyle: 'long' }) + '. You are warned two weeks before',
+        tunnel.login_url ? link('Open sign-in page', tunnel.login_url, '.button.primary') : button('Renew', 'renew', {}, 'Preparing the sign-in page…')),
+      (s.callbacks || []).map(uri => item('Extra app you allowed', uri, button('Remove', 'disallow-callback', { uri }, 'Removed', '.danger')))),
+    group('WhatsApp',
+      whatsapp.linked ? item('Linked phone', whatsapp.online ? 'Connected' : 'Reconnecting', does('Unlink', () => ask('Unlink WhatsApp?', 'New messages stop arriving until you scan a new QR code. Saved messages stay on this computer.', 'Unlink', 'unlink', 'Unlinked. Restarting…'), '.danger'))
+        : item('Linked phone', 'None', h('a.button', 'Link it', { href: '#home' }))),
+    group('App',
+      item('Version ' + state.version, update.error || (update.available ? `Version ${update.latest} is ready` : update.latest ? 'Up to date' : state.version === 'dev' ? 'Test build, without updates' : 'Not checked yet'),
+        state.version !== 'dev' && (update.available ? button('Update now', 'install-update', {}, 'Updated. Restarting…', '.primary') : button('Check for updates', 'check-update', {}, 'Checked'))),
+      item('Restart', 'Takes a few seconds', button('Restart', 'restart', {}, 'Restarting…')),
+      item('Quit', 'Closing the window keeps it running. Quitting turns it off', does('Quit', () => ask('Quit whatsMCP?', 'Your AI apps lose access until you open it again.', 'Quit', 'quit', 'whatsMCP is off'), '.danger'))),
   ]
 }
 
@@ -313,24 +332,26 @@ function log() {
   }
   load()
   return [
-    h('h1', 'Log'), h('p', 'What happened on this computer. It can contain phone numbers, so read it before you share it.'),
-    h('div.row', h('label.check', h('input', { type: 'checkbox', checked: errorsOnly, onchange: e => { errorsOnly = e.target.checked; show() } }), 'Only problems'),
-      h('button', 'Reload', { type: 'button', onclick: load }),
-      h('button', 'Copy', { type: 'button', onclick: async () => { await navigator.clipboard.writeText(out.innerText); say('Copied') } })),
-    out,
+    h('h1', 'Log'), h('p.muted', 'It can contain phone numbers, so read it before you share it.'),
+    h('section.card',
+      h('div.item', h('label.check', h('input.switch', { type: 'checkbox', role: 'switch', checked: errorsOnly, onchange: e => { errorsOnly = e.target.checked; show() } }), 'Only problems'),
+        h('div.row', does('Reload', load), does('Copy', async () => { await navigator.clipboard.writeText(out.innerText); say('Copied') }))),
+      out),
   ]
 }
 
 /* ---------- Frame ---------- */
 
 const pages = { home, connect, settings, log }
+const badge = h('span.badge', { hidden: true })
+document.querySelector('nav').append(...Object.keys(pages).map(name => h('a', icon(name), name[0].toUpperCase() + name.slice(1), name === 'connect' && badge, { href: '#' + name })))
 const page = () => pages[location.hash.slice(1)] ? location.hash.slice(1) : 'home'
 
 // What each page depends on. It is redrawn only when that changes, so typing is never interrupted.
 const depends = {
   home: () => [step(), state.whatsapp, state.tunnel, state.apps, state.problems, state.drafts, state.update, state.password],
   connect: () => [state.tunnel.url, state.apps, state.blocked],
-  settings: () => [state.settings, state.tunnel, state.update, state.whatsapp.linked, state.password],
+  settings: () => [state.settings, state.tunnel, state.update, state.whatsapp.linked, state.whatsapp.online, state.password],
   log: () => [],
 }
 
@@ -351,11 +372,17 @@ function draw(force) {
 
 async function refresh() {
   try {
-    state = await api('state')
+    const fresh = await api('state')
+    if (state && state.version !== fresh.version) return location.reload() // an update brought a new window
+    state = fresh
     document.getElementById('offline').hidden = true
-    const badge = document.getElementById('blocked-badge')
     badge.hidden = !state.blocked.length
     badge.textContent = state.blocked.length
+    const now = step()
+    const status = document.getElementById('status')
+    const broken = state.problems.length > 0 || (state.whatsapp.linked && !state.whatsapp.online) || state.tunnel.state === 'error'
+    status.className = 'dot ' + (broken ? 'broken' : now === 'done' || now === 'connect' ? 'ok' : '')
+    status.textContent = broken ? 'Needs attention' : now === 'done' || now === 'connect' ? 'Running' : 'Setup not finished'
     draw()
   } catch (err) {
     document.getElementById('offline').hidden = false

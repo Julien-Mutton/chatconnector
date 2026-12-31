@@ -258,12 +258,15 @@ func (s *service) logAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"text": text})
 }
 
+// passwordAction does not ask for the old password: whoever can open the window can already
+// read the messages and the settings file on this computer. That makes it the way back in, too.
 func (s *service) passwordAction(ctx context.Context, in map[string]string) (any, error) {
-	if s.set.get().PasswordHash != "" && !s.set.passwordOK(in["current"]) {
-		return nil, errors.New("The current password is wrong.")
-	}
+	changed := s.set.get().PasswordHash != ""
 	if err := s.set.setPassword(in["new"]); err != nil {
 		return nil, err
+	}
+	if changed {
+		go s.health.notify("The password was changed on the computer")
 	}
 	return nil, s.store.disconnectAll(ctx)
 }

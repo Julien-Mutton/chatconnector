@@ -557,7 +557,7 @@ func windowFixture(t *testing.T) (*service, func(method, path string, change fun
 	s := &service{key: "secret", set: f.set, store: f.store, health: f.health, blocked: f.blocked, exit: make(chan int, 1)}
 	handler := s.adminRoutes()
 	return s, func(method, path string, change func(*http.Request)) *http.Response {
-		r := httptest.NewRequest(method, "http://"+adminAddr+path, strings.NewReader(`{"current":"wrong","new":"a new long password"}`))
+		r := httptest.NewRequest(method, "http://"+adminAddr+path, strings.NewReader(`{"new":"a new long password"}`))
 		if change != nil {
 			change(r)
 		}
@@ -584,8 +584,11 @@ func TestWindowAccess(t *testing.T) {
 	if status("POST", "/api/quit", func(r *http.Request) { withCookie(r); r.Header.Set("Sec-Fetch-Site", "cross-site") }) != 403 {
 		t.Error("another website can press buttons")
 	}
-	if status("POST", "/api/password", withCookie) != 422 || !s.set.passwordOK(testPassword) {
-		t.Error("the password changed without the current one")
+	if status("POST", "/api/password", nil) != 403 || !s.set.passwordOK(testPassword) {
+		t.Error("the password changed without access to the window")
+	}
+	if status("POST", "/api/password", withCookie) != 200 || !s.set.passwordOK("a new long password") || s.set.passwordOK(testPassword) {
+		t.Error("a forgotten password cannot be replaced")
 	}
 
 	ticket := s.tickets.issue()
