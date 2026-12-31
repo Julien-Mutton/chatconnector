@@ -123,13 +123,14 @@ func (s *messageStore) addFileText(ctx context.Context, n int64, text string) er
 	return err
 }
 
-func (s *messageStore) markPictureSeen(ctx context.Context, n int64) error {
+// markSeen notes that an AI app got a picture or sound.
+func (s *messageStore) markSeen(ctx context.Context, n int64) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE files SET seen = ? WHERE n = ?`, time.Now().Unix(), n)
 	return err
 }
 
-// pictureSeen reports whether an AI app looked at a picture from another chat in the last hour. Its words cannot be compared with a draft.
-func (s *messageStore) pictureSeen(ctx context.Context, chat string) (ok bool, err error) {
+// mediaSeen reports whether an AI app got a picture or sound from another chat in the last hour. Its words cannot be compared with a draft.
+func (s *messageStore) mediaSeen(ctx context.Context, chat string) (ok bool, err error) {
 	err = s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM files WHERE chat <> ? AND NOT from_me AND seen > ?)`, chat, time.Now().Add(-time.Hour).Unix()).Scan(&ok)
 	return
 }

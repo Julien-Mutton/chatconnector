@@ -34,6 +34,7 @@ const (
 	speechRate   = 16000
 	maxSpeech    = 30 * time.Minute
 	maxHearTries = 3
+	maxSound     = 10 << 20 // five minutes; Gemini takes 20 MB with everything around it
 	noSpeech     = "(no speech found)"
 )
 
@@ -207,6 +208,34 @@ func (s *speech) hear(ctx context.Context, program, path string) (string, error)
 		return text, nil
 	}
 	return noSpeech, nil
+}
+
+// soundFor gives a voice message in a format that AI models take. None of them lists the one WhatsApp uses.
+func soundFor(data []byte, dir string) (sound []byte, kind string, err error) {
+	if kind = http.DetectContentType(data); kind == "application/ogg" {
+		work, err := os.MkdirTemp(dir, "sound")
+		if err != nil {
+			return nil, "", err
+		}
+		defer os.RemoveAll(work)
+		from, to := filepath.Join(work, "ogg"), filepath.Join(work, "wav")
+		if err := os.WriteFile(from, data, 0o600); err != nil {
+			return nil, "", err
+		}
+		if err := speechWAV(from, to); err != nil {
+			return nil, "", err
+		}
+		if data, err = os.ReadFile(to); err != nil {
+			return nil, "", err
+		}
+		kind = "audio/wav"
+	} else if kind != "audio/mpeg" && kind != "audio/wave" {
+		return nil, "", errors.New("this kind of sound file cannot be sent")
+	}
+	if len(data) > maxSound {
+		return nil, "", errors.New("the voice message is too long to send as sound; the owner can switch on Turn voice messages into text in the settings of the ChatConnector app to get it as text")
+	}
+	return data, kind, nil
 }
 
 // speechWAV writes the sound of a voice message with one channel and 16 kHz, as the program needs it.

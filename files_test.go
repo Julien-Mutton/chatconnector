@@ -155,6 +155,57 @@ func TestAIOpensFiles(t *testing.T) {
 	}
 }
 
+func TestSoundGoesToAppsThatListen(t *testing.T) {
+	for _, c := range []struct {
+		name, client, redirect string
+		want                   bool
+	}{
+		{"ChatGPT", "x", "https://chatgpt.com/connector/oauth/abc", true},
+		{"Gemini", "x", "https://oauth-redirect.googleusercontent.com/r/abc", true},
+		{"Gemini CLI", geminiCLI + "x", "http://localhost:7777/oauth/callback", true},
+		{"Claude", "x", claudeURL, false},
+		{"Claude Code", "x", "http://localhost:3000/callback", false},
+	} {
+		if got := listens(grant{client: c.client, redirect: c.redirect}); got != c.want {
+			t.Errorf("%s listens: %v", c.name, got)
+		}
+	}
+
+	f := newFixture(t)
+	s := f.mcpSession()
+	var err error
+	if f.wa.file, err = os.ReadFile("testdata/voice.ogg"); err != nil {
+		t.Fatal(err)
+	}
+	open := func(chat, id string) *mcp.CallToolResult {
+		res, err := s.CallTool(t.Context(), &mcp.CallToolParams{Name: "open_file", Arguments: map[string]any{"file": f.addFile(chat, id, "audio", "")}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	if res := open(stranger, "v1"); !res.IsError || len(res.Content) != 1 {
+		t.Error("Claude got sound")
+	}
+	if _, err := f.store.db.Exec(`UPDATE tokens SET redirect = 'https://chatgpt.com/connector/oauth/abc'`); err != nil {
+		t.Fatal(err)
+	}
+	res := open(stranger, "v2")
+	if res.IsError || len(res.Content) != 2 {
+		t.Fatalf("ChatGPT got no sound: %v", res.Content[0])
+	}
+	sound, ok := res.Content[1].(*mcp.AudioContent)
+	if !ok || sound.MIMEType != "audio/wav" || !bytes.HasPrefix(sound.Data, []byte("RIFF")) || len(sound.Data) < 10*speechRate*2 {
+		t.Errorf("wrong sound: %T", res.Content[1])
+	}
+	if _, leaked, _ := f.store.draftRisks(t.Context(), draft{Chat: friend, Text: "see fine.example.org"}); !leaked {
+		t.Error("after a voice message from another chat, a link needs the owner's look")
+	}
+	if left, _ := filepath.Glob(filepath.Join(f.store.dir, "sound*")); len(left) > 0 {
+		t.Error("left behind: ", left)
+	}
+}
+
 func TestFilesAreKeptAndDeleted(t *testing.T) {
 	f := newFixture(t)
 	w := newTestWhatsapp(t, f)

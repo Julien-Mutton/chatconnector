@@ -72,7 +72,7 @@ Ask your AI app about a file the way you would ask about a message: “what does
 
 - **Photos** are shown to the AI as pictures.
 - **PDF, Word, Excel, PowerPoint and text files** are read as text. Scanned PDF pages are shown as pictures.
-- **Voice messages** become text on your own device. Switch that on in **Settings**, under **Messages and login**, with **Understand voice messages**. It downloads a speech model of 190 MB once and needs a processor from about 2013 or a phone from about 2018. The sound stays on the device. The text can contain mistakes.
+- **Voice messages** go to ChatGPT and Gemini as sound, up to about five minutes each. OpenAI and Google have models that listen, but whether their apps pass the sound on is not confirmed for every app and plan. Claude and other apps get text. For that, switch on **Turn voice messages into text** in **Settings**, under **Messages and login**. It downloads a speech model of 190 MB once, works on your own device, and needs a processor from about 2013 or a phone from about 2018. The text can contain mistakes.
 
 The files are kept on the device that runs ChatConnector, like in WhatsApp. New ones are saved as they arrive, up to 64 MB each. Older ones are fetched when you ask for them, if WhatsApp or your phone still has them. Files in messages that arrived before version 1.8 cannot be opened at first. Unlink WhatsApp and link it again: WhatsApp then sends the recent part of your history once more, with its files. Videos cannot be opened, and view-once photos are never saved.
 
@@ -107,7 +107,7 @@ Anyone can write you a message that tries to give orders to your AI, so the AI i
 - By default no tool sends. The AI gets a link to a draft; you log in there, see the exact text and recipient, and approve or reject.
 - You can switch approval off under **Settings**, under **Messages and login**. AI apps then send at once, in your name. Messages with a link, address or number that someone sent you in a different chat still wait for you, and so do messages the AI itself marks as doubtful. A malicious message can trick an AI, so leave approval on unless you accept that risk.
 - Drafts go only to chats you have already written in: one chat per draft, at most 20 per hour, gone after an hour.
-- The page points out links and phone numbers, and says when one came from a different chat or document. After an AI app looked at a picture from a different chat, every link and number waits for you for an hour.
+- The page points out links and phone numbers, and says when one came from a different chat or document. After an AI app got a picture or a voice message from a different chat, every link and number waits for you for an hour.
 - When a message waits for you, a notification opens the approval page. On a Mac it only tells you.
 - Files from strangers are opened in memory-safe code or, for PDFs, in a sandbox that cannot see your other files.
 - You log in with a password or with a passkey (fingerprint, face or device PIN), which a fake website cannot steal.

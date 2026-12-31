@@ -27,6 +27,8 @@ const (
 	accessTTL  = time.Hour
 	refreshTTL = 180 * 24 * time.Hour
 	sessionTTL = 12 * time.Hour
+
+	geminiCLI = "gemini-cli-"
 )
 
 type grant struct {
@@ -155,6 +157,12 @@ func geminiCallback(u *url.URL) bool {
 	return false
 }
 
+// listens reports whether an app is made by a company whose models can listen to sound. The others get text only.
+func listens(g grant) bool {
+	u, err := url.Parse(g.redirect)
+	return err == nil && (u.Host == "chatgpt.com" || geminiCallback(u) || strings.HasPrefix(g.client, geminiCLI))
+}
+
 func (a *app) oauthRoutes(mux *http.ServeMux) {
 	resource := auth.ProtectedResourceMetadataHandler(&oauthex.ProtectedResourceMetadata{
 		Resource:               a.publicURL + "/mcp",
@@ -204,8 +212,12 @@ func (a *app) register(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	client := randomToken()
+	if strings.HasPrefix(req.ClientName, "Gemini CLI") { // its callback is on localhost, like that of other programs
+		client = geminiCLI + client
+	}
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"client_id":                  randomToken(),
+		"client_id":                  client,
 		"client_id_issued_at":        time.Now().Unix(),
 		"client_name":                req.ClientName,
 		"redirect_uris":              req.RedirectURIs,
@@ -353,7 +365,7 @@ func (a *app) verifyAccess(ctx context.Context, token string, _ *http.Request) (
 	if err != nil {
 		return nil, err
 	}
-	return &auth.TokenInfo{UserID: "owner", Expiration: g.expires}, nil
+	return &auth.TokenInfo{UserID: "owner", Expiration: g.expires, Extra: map[string]any{"listens": listens(g)}}, nil
 }
 
 func oauthError(w http.ResponseWriter, code, description string) {

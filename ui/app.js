@@ -544,8 +544,8 @@ const size = bytes => bytes < 1e9 ? Math.ceil(bytes / 1e6) + ' MB' : (bytes / 1e
 
 function voiceNote() {
   const v = state.voice
-  if (!v.on) return 'Off: AI apps only see that there is one. Needs a download of 190 MB, once'
-  return v.error || (v.ready ? 'Turned into text on this ' + here() + '. The sound is not sent anywhere' : `Downloading: ${v.percent}%`)
+  if (!v.on) return 'Off: ChatGPT and Gemini get the sound. Claude and other apps need this, a download of 190 MB, once'
+  return v.error || (v.ready ? 'Turned into text on this ' + here() + ', for Claude and other apps that cannot listen' : `Downloading: ${v.percent}%`)
 }
 
 // Each part of the settings: its name, icon, a short summary, and its lines.
@@ -556,7 +556,7 @@ const sections = {
       e.target.checked = true // stays on until confirmed
       confirmFirst(() => ask('Send without asking you?', 'Your AI apps will send WhatsApp messages at once, in your name. A message someone sends you could trick the AI into sending something you did not want. Messages with a link or number copied from a different chat still wait for you.', 'Turn approval off', 'approval', 'Approval is off', { on: 'false' }))
     }),
-    toggle('Understand voice messages', voiceNote(), state.voice.on, setSwitch('voice')),
+    toggle('Turn voice messages into text', voiceNote(), state.voice.on, setSwitch('voice')),
     state.whatsapp.messages > 0 && item('Saved messages', `${state.whatsapp.messages.toLocaleString(language)} messages and ${state.whatsapp.files.toLocaleString(language)} files (${size(state.whatsapp.file_bytes)})`,
       does('Delete', () => confirmFirst(() => ask('Delete all saved messages?', 'All messages and files saved on this ' + here() + ' are deleted. Your WhatsApp on the phone keeps everything. Your address, password and connected AI apps stay. AI apps can write to a person again after you have written to them yourself.', 'Delete all', 'delete-messages', 'Saved messages deleted')), '.danger')),
     state.password ? item('Password', '', does('Change', askPassword)) : item('Password', 'Not set yet', h('a.button', 'Set it up', { href: '#home' })),
