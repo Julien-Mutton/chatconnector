@@ -1,5 +1,16 @@
 const main = document.querySelector('main')
 const toast = document.getElementById('toast')
+if ('androidApp' in window) {
+  document.documentElement.classList.add('native')
+  // The phone's back button. Returns whether there was something to go back from.
+  window.goBack = () => {
+    const box = document.querySelector('dialog[open]')
+    if (box) { box.close(); return true }
+    if (page() === 'home') return false
+    location.hash = 'home'
+    return true
+  }
+}
 let state, drawn, toastTimer, keptStep
 
 // h('p.muted', 'text') builds an element. Text is never parsed as HTML.
@@ -459,7 +470,13 @@ async function refresh() {
   }
 }
 
-addEventListener('hashchange', () => { if (state) { draw(true); main.focus(); scrollTo(0, 0) } })
+addEventListener('hashchange', () => {
+  if (!state) return
+  draw(true)
+  main.focus()
+  scrollTo(0, 0)
+  main.getAnimations().forEach(a => { a.cancel(); a.play() }) // the Android app fades every page in
+})
 await refresh()
 if (location.hash === '#password' && state) { // opened from “Forgot password?” on the login page
   location.hash = 'settings'

@@ -30,6 +30,13 @@ sleep 3; shot 2-address
 adb shell am start -W -a android.intent.action.VIEW -d whatsmcp://password >/dev/null
 sleep 6; shot 3-password
 
+for page in Connect Settings; do
+  adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 1
+  size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); w=${size%x*} h=${size#*x}
+  [ $page = Connect ] && x=$((w * 3 / 8)) || x=$((w * 5 / 8))
+  adb shell input keyevent KEYCODE_BACK; adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 3
+  adb shell input tap $x $((h * 93 / 100)); sleep 2; shot "tab-$page"
+done
 api test-notification '{}' >/dev/null
 wait_for 5 'adb shell dumpsys notification --noredact | grep -q "This is a test"' "a notification appears"
 

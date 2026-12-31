@@ -6,16 +6,22 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import android.widget.Toast;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -24,6 +30,7 @@ import java.io.InputStreamReader;
 /** Shows the same window as the desktop app. */
 public class MainActivity extends Activity {
     private WebView window;
+    private ProgressBar loading;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -31,7 +38,7 @@ public class MainActivity extends Activity {
         window = new WebView(this);
         window.getSettings().setJavaScriptEnabled(true);
         window.getSettings().setJavaScriptCanOpenWindowsAutomatically(true); // to open the passkey page in the browser
-        window.addJavascriptInterface(new Clipboard(), "androidClipboard");
+        window.addJavascriptInterface(new App(), "androidApp");
         window.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -47,10 +54,22 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 // Android's web view refuses the page's own copy function.
-                view.evaluateJavascript("navigator.clipboard.writeText = async text => androidClipboard.copy(text)", null);
+                view.evaluateJavascript("navigator.clipboard.writeText = async text => androidApp.copy(text);" + colors(), null);
+                loading.setVisibility(View.GONE);
             }
         });
-        setContentView(window);
+        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        int background = color(dark ? "system_neutral1_900" : "system_neutral1_50", dark ? 0xff131316 : 0xfff4f4f6);
+        window.setBackgroundColor(background);
+        getWindow().setStatusBarColor(background);
+        getWindow().setNavigationBarColor(color(dark ? "system_neutral2_800" : "system_neutral2_100", dark ? 0xff1a1a1e : 0xffeaeaee));
+        if (!dark) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        loading = new ProgressBar(this);
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(background);
+        screen.addView(window);
+        screen.addView(loading, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        setContentView(screen);
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
         if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
             startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
@@ -90,11 +109,33 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (window.canGoBack()) window.goBack();
-        else super.onBackPressed();
+        window.evaluateJavascript("window.goBack ? goBack() : false", handled -> {
+            if (!"true".equals(handled)) moveTaskToBack(true);
+        });
     }
 
-    private class Clipboard {
+    /** A color of the phone's own palette, which follows the wallpaper since Android 12. */
+    private int color(String name, int before12) {
+        int id = Build.VERSION.SDK_INT >= 31 ? getResources().getIdentifier(name, "color", "android") : 0;
+        return id == 0 ? before12 : getColor(id);
+    }
+
+    private String colors() {
+        if (Build.VERSION.SDK_INT < 31) return "";
+        StringBuilder script = new StringBuilder();
+        for (String[] c : new String[][] { // name in style.css, light, dark
+            {"bg", "neutral1_50", "neutral1_900"}, {"side", "neutral2_100", "neutral2_800"}, {"card", "neutral1_10", "neutral1_800"},
+            {"raised", "neutral2_100", "neutral2_700"}, {"line", "neutral2_200", "neutral2_700"}, {"ink", "neutral1_900", "neutral1_50"},
+            {"muted", "neutral2_700", "neutral2_200"}, {"control", "neutral2_500", "neutral2_400"},
+            {"accent", "accent1_600", "accent1_200"}, {"on-accent", "accent1_0", "accent1_800"},
+        }) {
+            script.append(String.format("document.documentElement.style.setProperty('--%s', 'light-dark(#%06x, #%06x)');", c[0],
+                color("system_" + c[1], 0) & 0xffffff, color("system_" + c[2], 0) & 0xffffff));
+        }
+        return script.toString();
+    }
+
+    private class App {
         @JavascriptInterface
         public void copy(String text) {
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("whatsMCP", text));
