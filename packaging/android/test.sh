@@ -3,11 +3,17 @@
 set -euo pipefail
 apk=$1 shots=$2 app=com.whatsmcp.app site=http://127.0.0.1:47321
 jar=$(mktemp); mkdir -p "$shots"
-trap 'adb shell run-as $app cat files/.config/whatsMCP/whatsmcp.log | grep -vi "auth_url" | tail -30; adb logcat -d -s whatsMCP AndroidRuntime | tail -30' ERR
+report() {
+  echo "--- processes"; adb shell ps -A -o PID,PPID,NAME,ARGS | grep -i whatsmcp || true
+  echo "--- files"; adb shell run-as $app ls -la files files/.config/whatsMCP || true
+  echo "--- program log"; adb shell run-as $app cat files/.config/whatsMCP/whatsmcp.log | grep -vi auth_url | tail -30 || true
+  echo "--- system log"; adb logcat -d | grep -iE 'whatsmcp|AndroidRuntime|SIGSYS|libc  *:|avc: *denied' | tail -50 || true
+}
+trap '[ $? = 0 ] || report' EXIT
 shot() { adb exec-out screencap -p >"$shots/$1.png"; }
 api() { curl -sf -m 20 -b "$jar" "$site/api/$1" ${2:+-d "$2"}; }
 state() { api state | python3 -c "import json,sys; s=json.load(sys.stdin); print($1)"; }
-wait_for() { for _ in $(seq "$1"); do if eval "$2" 2>/dev/null; then echo "ok: $3"; return; fi; sleep 2; done; echo "FAILED: $3"; shot failed; false; }
+wait_for() { for _ in $(seq "$1"); do if eval "$2" 2>/dev/null; then echo "ok: $3"; return; fi; sleep 2; done; echo "FAILED: $3"; shot failed; exit 1; }
 answers='curl -sf -m 5 -o /dev/null $site/forgot'
 enter() {
   key=$(adb shell run-as $app cat files/.config/whatsMCP/window.key)
