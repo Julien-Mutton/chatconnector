@@ -17,6 +17,7 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -37,6 +38,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         window = new WebView(this);
         window.getSettings().setJavaScriptEnabled(true);
         window.getSettings().setJavaScriptCanOpenWindowsAutomatically(true); // to open the passkey page in the browser
@@ -65,11 +68,10 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 // Android's web view refuses the page's own copy function.
-                view.evaluateJavascript("navigator.clipboard.writeText = async text => androidApp.copy(text);" + colors(), null);
+                view.evaluateJavascript("navigator.clipboard.writeText = async text => androidApp.copy(text);" + colors(dark), null);
                 loading.setVisibility(View.GONE);
             }
         });
-        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         int background = color(dark ? "system_neutral1_900" : "system_neutral1_50", dark ? 0xff131316 : 0xfff4f4f6);
         window.setBackgroundColor(background);
         getWindow().setStatusBarColor(background);
@@ -137,7 +139,7 @@ public class MainActivity extends Activity {
         return id == 0 ? before12 : getColor(id);
     }
 
-    private String colors() {
+    private String colors(boolean dark) {
         if (Build.VERSION.SDK_INT < 31) return "";
         StringBuilder script = new StringBuilder();
         for (String[] c : new String[][] { // name in style.css, light, dark
@@ -146,8 +148,8 @@ public class MainActivity extends Activity {
             {"muted", "neutral2_700", "neutral2_200"}, {"control", "neutral2_500", "neutral2_400"},
             {"accent", "accent1_600", "accent1_200"}, {"on-accent", "accent1_0", "accent1_800"},
         }) {
-            script.append(String.format("document.documentElement.style.setProperty('--%s', 'light-dark(#%06x, #%06x)');", c[0],
-                color("system_" + c[1], 0) & 0xffffff, color("system_" + c[2], 0) & 0xffffff));
+            script.append(String.format("document.documentElement.style.setProperty('--%s', '#%06x');", c[0],
+                color("system_" + c[dark ? 2 : 1], 0) & 0xffffff));
         }
         return script.toString();
     }

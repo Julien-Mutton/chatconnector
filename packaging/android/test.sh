@@ -21,12 +21,16 @@ enter() {
 }
 
 adb install -r "$apk" >/dev/null
+# A new phone's Chrome shows its welcome screen first, in a window of its own.
+adb shell "echo '_ --disable-fre --no-first-run --no-default-browser-check' >/data/local/tmp/chrome-command-line"
+adb shell am set-debug-app --persistent com.android.chrome
 adb shell pm grant $app android.permission.POST_NOTIFICATIONS
 adb shell dumpsys deviceidle whitelist +$app >/dev/null
 adb forward tcp:47321 tcp:47321
 adb shell am start -W -n $app/.MainActivity >/dev/null
 wait_for 45 "$answers" "the server starts"
 enter; sleep 5; shot 1-start
+adb shell cmd uimode night yes >/dev/null; sleep 6; shot 1-start-dark; adb shell cmd uimode night no >/dev/null; sleep 6
 
 api password '{"new":"only for this test"}' >/dev/null
 wait_for 45 '[ "$(state "s[\"tunnel\"][\"login_url\"][:27]")" = "https://login.tailscale.com" ]' "Tailscale is reached and offers a sign-in"
