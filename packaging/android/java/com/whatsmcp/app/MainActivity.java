@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
@@ -31,6 +32,7 @@ import java.io.InputStreamReader;
 public class MainActivity extends Activity {
     private WebView window;
     private ProgressBar loading;
+    private volatile boolean atTailscale;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -39,12 +41,21 @@ public class MainActivity extends Activity {
         window.getSettings().setJavaScriptEnabled(true);
         window.getSettings().setJavaScriptCanOpenWindowsAutomatically(true); // to open the passkey page in the browser
         window.addJavascriptInterface(new App(), "androidApp");
+        WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0); // for test.sh
         window.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if ("127.0.0.1".equals(request.getUrl().getHost())) return false;
+                Intent page = new Intent(Intent.ACTION_VIEW, request.getUrl());
+                atTailscale = "login.tailscale.com".equals(request.getUrl().getHost());
+                if (atTailscale) {
+                    // Asks the browser for a page on top of this app (a custom tab). Google refuses sign-ins inside a web view.
+                    Bundle tab = new Bundle();
+                    tab.putBinder("android.support.customtabs.extra.SESSION", null);
+                    page.putExtras(tab);
+                }
                 try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
+                    startActivity(page);
                 } catch (ActivityNotFoundException e) {
                     Toast.makeText(MainActivity.this, "No browser is installed", Toast.LENGTH_LONG).show();
                 }
@@ -78,7 +89,13 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onNewIntent(Intent intent) {
-        open(intent);
+        if (!intent.hasExtra("back")) open(intent);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        atTailscale = false;
     }
 
     /** Starts the server if needed and shows its window. */
@@ -136,6 +153,13 @@ public class MainActivity extends Activity {
     }
 
     private class App {
+        /** Closes the Tailscale page, which lies on top of this activity. */
+        @JavascriptInterface
+        public void back() {
+            if (atTailscale) startActivity(new Intent(MainActivity.this, MainActivity.class).putExtra("back", true)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        }
+
         @JavascriptInterface
         public void copy(String text) {
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("whatsMCP", text));

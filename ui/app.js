@@ -203,13 +203,13 @@ const setup = {
   address: () => {
     const t = state.tunnel
     const body = {
-      login: [h('p', 'Your AI apps need an address that reaches this ' + here() + '. Tailscale provides one for free, and it stays the same after restarts. Sign in, or create an account, with Google, Microsoft, GitHub or Apple.'),
+      login: [h('p.muted', 'Step 1 of 2'), h('p', 'Your AI apps need an address that reaches this ' + here() + '. Tailscale provides one for free, and it stays the same after restarts. Sign in, or create an account, with Google, Microsoft, GitHub or Apple.'),
         t.login_url ? link('Sign in to Tailscale', t.login_url, '.button.primary') : h('p.muted', 'Preparing the sign-in link…')],
-      enable: [h('p', 'You are signed in. Tailscale asks you once to allow a public address (it calls this Funnel). Open the page, confirm, and come back here.'),
+      enable: [h('p.muted', 'Step 2 of 2'), h('p', 'You are signed in. Now allow the public address once. Tailscale calls it Funnel.'),
         t.error && h('p.error', t.error), t.enable_url && link('Allow the public address', t.enable_url, '.button.primary')],
       error: [h('p.error', t.error), h('p.muted', 'whatsMCP keeps trying. If this stays, restart it or look at the Log.'), button('Restart whatsMCP', 'restart', {}, 'Restarting…', '.primary')],
     }[t.state] || [h('p.muted', 'Starting. This takes a few seconds…')]
-    return h('section.card.pad', h('h2', 'Get your public address'), body, t.state !== 'error' && h('p.muted', 'This page continues by itself.'))
+    return h('section.card.pad', h('h2', 'Get your public address'), body, t.state !== 'error' && h('p.muted', state.mobile ? 'When you finish there, this app opens again automatically. If it does not, close the Tailscale page.' : 'This page continues by itself.'))
   },
   whatsapp: () => {
     const image = h('img.qr', { alt: 'QR code to scan with WhatsApp' })
@@ -451,11 +451,23 @@ function draw(force) {
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))
 }
 
+// Tailscale's pages open in the browser. When the owner finished one, say so and, on Android, return to the app.
+let asked
+function followTailscale(now) {
+  if (asked && asked !== now && ['enable', 'online'].includes(now)) {
+    say(now === 'online' ? 'Your public address is ready' : 'Signed in. One step left')
+    window.androidApp?.back()
+    asked = null
+  }
+  if (['login', 'enable'].includes(now)) asked = now
+}
+
 async function refresh() {
   try {
     const fresh = await api('state')
     if (state && state.version !== fresh.version) return location.reload() // an update brought a new window
     state = fresh
+    followTailscale(state.tunnel.state)
     document.getElementById('offline').hidden = true
     badge.hidden = !state.blocked.length
     badge.textContent = state.blocked.length
@@ -482,5 +494,5 @@ if (location.hash === '#password' && state) { // opened from “Forgot password?
   location.hash = 'settings'
   askPassword()
 }
-setInterval(() => { if (!document.hidden) refresh() }, 2000)
+setInterval(() => { if (!document.hidden || (window.androidApp && asked)) refresh() }, 2000)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() })

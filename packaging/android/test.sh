@@ -30,6 +30,24 @@ enter; sleep 5; shot 1-start
 
 api password '{"new":"only for this test"}' >/dev/null
 wait_for 45 '[ "$(state "s[\"tunnel\"][\"login_url\"][:27]")" = "https://login.tailscale.com" ]' "Tailscale is reached and offers a sign-in"
+on_top() { adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$1"; }
+in_page() { # runs JavaScript in the app's window
+  adb forward tcp:9222 "localabstract:webview_devtools_remote_$(adb shell pidof $app)" >/dev/null
+  node --experimental-websocket -e '
+    fetch("http://127.0.0.1:9222/json").then(r => r.json()).then(pages => {
+      const ws = new WebSocket(pages[0].webSocketDebuggerUrl)
+      ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: process.argv[1] } }))
+      ws.onmessage = m => { const failed = JSON.parse(m.data).result?.exceptionDetails; if (failed) console.error(failed); process.exit(failed ? 1 : 0) }
+    })' "$1"
+}
+wait_for 5 "in_page 'document.querySelector(\"#step a.button\").click()'" "the sign-in button can be pressed"
+wait_for 10 'on_top chrome' "the Tailscale sign-in opens in the browser"
+sleep 5; shot 2-sign-in
+# Nobody can sign in here, so the window is told that it happened.
+in_page 'window.fetch = (real => async (url, o) => { const r = await real(url, o); return url === "/api/state" ? Response.json({ ...await r.json(), tunnel: { state: "enable", enable_url: "https://login.tailscale.com/f/funnel" } }) : r })(window.fetch)'
+wait_for 10 'on_top MainActivity' "the app comes back by itself after the sign-in"
+sleep 1; shot 2-signed-in
+in_page 'location.reload()'
 wait_for 30 'api qr >/dev/null' "WhatsApp is reached and offers a QR code"
 sleep 3; shot 2-address
 
