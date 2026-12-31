@@ -196,7 +196,7 @@ const setup = {
         t.login_url ? link('Sign in to Tailscale', t.login_url, '.button.primary') : h('p.muted', 'Preparing the sign-in link…')],
       enable: [h('p', 'You are signed in. Tailscale asks you once to allow a public address (it calls this Funnel). Open the page, confirm, and come back here.'),
         t.error && h('p.error', t.error), t.enable_url && link('Allow the public address', t.enable_url, '.button.primary')],
-      error: [h('p.error', t.error), h('p.muted', 'whatsMCP keeps trying. If this stays, restart it under Settings and look at the Log.')],
+      error: [h('p.error', t.error), h('p.muted', 'whatsMCP keeps trying. If this stays, restart it or look at the Log.'), button('Restart whatsMCP', 'restart', {}, 'Restarting…', '.primary')],
     }[t.state] || [h('p.muted', 'Starting. This takes a few seconds…')]
     return h('section.card.pad', h('h2', 'Get your public address'), body, t.state !== 'error' && h('p.muted', 'This page continues by itself.'))
   },
@@ -229,24 +229,38 @@ const setup = {
     h('p.muted', state.settings.approval ? 'Drafts are never sent until you approve them.' : 'Approval is off: your AI apps send messages without asking you.')),
 }
 
+// Once messages arrived, a missing part is a fault to repair and no longer a first setup.
+const wasSetUp = () => state.whatsapp.messages > 0
+
 function step() {
   if (!state.password) return 'password'
+  if (wasSetUp() && !state.whatsapp.linked) return 'whatsapp'
   if (state.tunnel.state !== 'online') return 'address'
   if (!state.whatsapp.linked) return 'whatsapp'
   return state.apps.length ? 'done' : 'connect'
 }
 
+const linkAgain = () => ask('Link WhatsApp again?', 'You get a new QR code to scan. Saved messages stay on this ' + here() + '. On your phone, under Linked devices, remove the old whatsMCP entry if it is still there.', 'Link again', 'unlink', 'Restarting. The QR code appears in a few seconds…')
+
+const reconnectCard = () => h('section.card.pad', h('h2', 'WhatsApp is disconnected'),
+  h('p', 'whatsMCP keeps trying by itself. If your internet works and this stays, reconnect. If that does not help, link again.'),
+  state.whatsapp.error && h('p.error', state.whatsapp.error),
+  h('div.row', button('Reconnect now', 'reconnect', {}, 'Connected again', '.primary'), does('Link again', linkAgain)))
+
 function home() {
+  const offline = state.whatsapp.linked && !state.whatsapp.online
+  const repair = wasSetUp() && ['address', 'whatsapp'].includes(step())
   const now = step()
   return [
-    h('h1', now === 'done' ? 'Your WhatsApp is connected' : 'Let’s set things up'),
-    h('p.muted', now === 'done' ? `${state.whatsapp.messages.toLocaleString()} messages from ${state.whatsapp.chats} chats, kept on this ${here()}.` : 'Four steps. You only do this once.'),
+    h('h1', offline || repair ? 'Something needs your attention' : now === 'done' ? 'Your WhatsApp is connected' : 'Let’s set things up'),
+    h('p.muted', now === 'done' ? `${state.whatsapp.messages.toLocaleString()} messages from ${state.whatsapp.chats} chats, kept on this ${here()}.` : repair ? 'Your messages and settings are safe. Follow the step below.' : 'Four steps. You only do this once.'),
     line(),
-    state.problems.map(p => h('p.notice.warn', p)),
+    offline && reconnectCard(),
+    state.problems.filter(p => !(offline && p.startsWith('WhatsApp is disconnected'))).map(p => h('p.notice.warn', p)),
     state.update.available && h('p.notice.warn', `Version ${state.update.latest} is ready. `, h('a', 'Update in Settings', { href: '#settings' })),
     state.drafts.length > 0 && [h('p.group-title', 'Waiting for your approval'),
       h('section.card', state.drafts.map(d => item('Message to ' + (d.name || 'an unnamed chat'), 'Not sent yet', link('Review', d.url, '.button.primary'))))],
-    keptStep || h('div', { id: 'step' }, setup[now]()),
+    keptStep || !(offline && now === 'done') && h('div', { id: 'step' }, setup[now]()),
   ]
 }
 
@@ -336,7 +350,11 @@ function settings() {
         try { await api('autostart', { on: String(on) }); say(on ? 'whatsMCP will start by itself' : 'Turned off') } catch (err) { say(err.message) }
         refresh()
       } })),
-      item('Alerts on your phone', s.alerts ? 'On' : 'Off', s.alerts && button('Turn off', 'alerts', { url: '' }, 'Alerts are off'), does(s.alerts ? 'Show address' : 'Set up', askAlerts))),
+      item('Notifications on this ' + here(), 'When WhatsApp disconnects or something needs you', button('Test', 'test-notification', {}, 'Sent'), h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': 'Notifications on this ' + here(), checked: s.notifications, onchange: async e => {
+        try { await api('notifications', { on: String(e.target.checked) }) } catch (err) { say(err.message) }
+        refresh()
+      } })),
+      item(state.mobile ? 'Alerts on another phone' : 'Alerts on your phone', s.alerts ? 'On' : 'Off', s.alerts && button('Turn off', 'alerts', { url: '' }, 'Alerts are off'), does(s.alerts ? 'Show address' : 'Set up', askAlerts))),
     group('Sending',
       item('Approve every message', s.approval ? 'Nothing is sent until you approve it' : 'Off: AI apps send without asking you', h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': 'Approve every message', checked: s.approval, onchange: async e => {
         if (e.target.checked) {
@@ -356,7 +374,7 @@ function settings() {
         tunnel.login_url ? link('Open sign-in page', tunnel.login_url, '.button.primary') : button('Renew', 'renew', {}, 'Preparing the sign-in page…')),
       (s.callbacks || []).map(uri => item('Extra app you allowed', uri, button('Remove', 'disallow-callback', { uri }, 'Removed', '.danger')))),
     group('WhatsApp',
-      whatsapp.linked ? item('Linked phone', whatsapp.online ? 'Connected' : 'Reconnecting', does('Unlink', () => ask('Unlink WhatsApp?', 'New messages stop arriving until you scan a new QR code. Saved messages stay on this ' + here() + '.', 'Unlink', 'unlink', 'Unlinked. Restarting…'), '.danger'))
+      whatsapp.linked ? item('Linked phone', whatsapp.online ? 'Connected' : 'Disconnected', !whatsapp.online && button('Reconnect now', 'reconnect', {}, 'Connected again', '.primary'), does('Unlink', () => ask('Unlink WhatsApp?', 'New messages stop arriving until you scan a new QR code. Saved messages stay on this ' + here() + '.', 'Unlink', 'unlink', 'Unlinked. Restarting…'), '.danger'))
         : item('Linked phone', 'None', h('a.button', 'Link it', { href: '#home' }))),
     group('App',
       item('Version ' + state.version, update.error || (update.available ? `Version ${update.latest} is ready` : update.latest ? 'Up to date' : state.version === 'dev' ? 'Test build, without updates' : 'Not checked yet'),

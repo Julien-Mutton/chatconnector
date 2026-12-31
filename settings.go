@@ -31,6 +31,7 @@ type config struct {
 	PasswordHash string    `json:"password_hash"`
 	NtfyURL      string    `json:"ntfy_url"`
 	Callbacks    []string  `json:"allowed_callbacks"`
+	Quiet        bool      `json:"no_notifications"`
 	AutoSend     bool      `json:"send_without_approval"`
 	Owner        string    `json:"owner"` // the WhatsApp number that may receive codes
 	PasskeyUser  []byte    `json:"passkey_user"`

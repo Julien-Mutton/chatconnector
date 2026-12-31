@@ -122,16 +122,19 @@ func (s *service) adminRoutes() http.Handler {
 		}
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	})
-	// The public login page links here. Anyone on this computer can reach it, so it hands out no
-	// access: it only makes the app open its own window on the owner's screen.
-	open.HandleFunc("GET /forgot", func(w http.ResponseWriter, _ *http.Request) { render(w, http.StatusOK, "forgot", runtime.GOOS) })
-	open.HandleFunc("POST /forgot", func(w http.ResponseWriter, _ *http.Request) {
-		if err := openWindow("http://" + adminAddr + "/open?ticket=" + s.tickets.issue() + "#password"); err != nil {
-			serverError(w, err)
-			return
-		}
-		render(w, http.StatusOK, "forgot-opened", nil)
-	})
+	// The public login page and notifications link here. Anyone on this computer can reach it, so it
+	// hands out no access: it only makes the app open its own window on the owner's screen.
+	for path, to := range map[string]string{"/forgot": "#password", "/show": ""} {
+		page := map[string]any{"Path": path, "Android": runtime.GOOS == "android"}
+		open.HandleFunc("GET "+path, func(w http.ResponseWriter, _ *http.Request) { render(w, http.StatusOK, "open-app", page) })
+		open.HandleFunc("POST "+path, func(w http.ResponseWriter, _ *http.Request) {
+			if err := s.openWindow(to); err != nil {
+				serverError(w, err)
+				return
+			}
+			render(w, http.StatusOK, "app-opened", page)
+		})
+	}
 
 	private := http.NewServeMux()
 	files, err := fs.Sub(uiFiles, "ui")
@@ -150,8 +153,15 @@ func (s *service) adminRoutes() http.Handler {
 		"autostart": func(_ context.Context, in map[string]string) (any, error) {
 			return nil, setAutostart(in["on"] == "true", s.exe)
 		},
-		"approval": s.approvalAction,
-		"confirm":  s.confirmAction,
+		"approval":  s.approvalAction,
+		"confirm":   s.confirmAction,
+		"reconnect": func(context.Context, map[string]string) (any, error) { return nil, s.whatsapp.Reconnect() },
+		"notifications": func(_ context.Context, in map[string]string) (any, error) {
+			return nil, s.set.update(func(c *config) { c.Quiet = in["on"] == "false" })
+		},
+		"test-notification": func(context.Context, map[string]string) (any, error) {
+			return nil, s.showNotification("This is a test. You get a message like this when WhatsApp disconnects or something else needs you.")
+		},
 		"confirm-link": func(context.Context, map[string]string) (any, error) {
 			return s.tunnel.get().URL + "/confirm/" + s.gate.newLink(), nil
 		},
@@ -243,7 +253,7 @@ func (s *service) stateAPI(w http.ResponseWriter, r *http.Request) {
 		"drafts":    drafts,
 		"problems":  s.health.list(),
 		"blocked":   s.blocked.list(),
-		"settings":  map[string]any{"autostart": autostartEnabled(), "autostart_note": autostartNote, "alerts": cfg.NtfyURL, "approval": !cfg.AutoSend, "callbacks": cfg.Callbacks, "folder": s.dir},
+		"settings":  map[string]any{"autostart": autostartEnabled(), "autostart_note": autostartNote, "alerts": cfg.NtfyURL, "approval": !cfg.AutoSend, "notifications": !cfg.Quiet, "callbacks": cfg.Callbacks, "folder": s.dir},
 		"update":    s.updates.get(),
 	})
 }

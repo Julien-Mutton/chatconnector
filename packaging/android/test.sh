@@ -30,6 +30,9 @@ sleep 3; shot 2-address
 adb shell am start -W -a android.intent.action.VIEW -d whatsmcp://password >/dev/null
 sleep 6; shot 3-password
 
+api test-notification '{}' >/dev/null
+wait_for 5 'adb shell dumpsys notification --noredact | grep -q "This is a test"' "a notification appears"
+
 api restart '{}' >/dev/null; sleep 3
 wait_for 30 'state "s[\"version\"]" >/dev/null' "after a restart the window still has access"
 

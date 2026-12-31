@@ -174,7 +174,26 @@ func (w *whatsapp) Unlink(ctx context.Context) error {
 	if !w.Paired() {
 		return errors.New("WhatsApp is not linked")
 	}
+	if !w.Online() { // a broken connection cannot say goodbye, so only this side forgets the link
+		w.client.Disconnect()
+		return w.client.Store.Delete(ctx)
+	}
 	return w.client.Logout(ctx)
+}
+
+// Reconnect starts a fresh connection with the existing link.
+func (w *whatsapp) Reconnect() error {
+	if !w.Paired() {
+		return errors.New("WhatsApp is not linked. Scan the QR code first.")
+	}
+	w.client.Disconnect()
+	if err := w.client.Connect(); err != nil {
+		return fmt.Errorf("WhatsApp cannot be reached: %w. Check the internet connection.", err)
+	}
+	if !w.client.WaitForConnection(15 * time.Second) {
+		return errors.New("WhatsApp did not accept the connection yet. " + w.LastError() + " If it stays like this, link again.")
+	}
+	return nil
 }
 
 // Contacts maps chat ids to the name in the owner's address book, or else the name the contact chose.
@@ -219,7 +238,7 @@ func (w *whatsapp) handle(evt any) bool {
 			w.saveGroupNames(ctx)
 		}()
 	case *events.LoggedOut:
-		w.health.notify("WhatsApp unlinked this server (" + e.Reason.String() + "). It has to be linked again")
+		w.health.notify("WhatsApp unlinked this server (" + e.Reason.String() + "). Open whatsMCP and scan the QR code to link it again")
 		// The library deletes the dead session concurrently with this event; restarting before that is done would load it again.
 		time.Sleep(5 * time.Second)
 		w.restart()

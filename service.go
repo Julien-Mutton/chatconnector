@@ -37,7 +37,7 @@ func newService(ctx context.Context, dir string, log *logFile) (*service, error)
 	if s.store, err = openStore(dir); err != nil {
 		return nil, err
 	}
-	s.health = newHealth(func() string { return s.set.get().NtfyURL })
+	s.health = newHealth(func() string { return s.set.get().NtfyURL }, s.notifyHere)
 	if s.whatsapp, err = newWhatsapp(ctx, dir, s.store, s.health, func() { s.stop(exitRestart) }); err != nil {
 		return nil, err
 	}
@@ -51,6 +51,28 @@ func newService(ctx context.Context, dir string, log *logFile) (*service, error)
 		}
 	}
 	return s, nil
+}
+
+// openWindow shows the app window on the owner's screen. to is "" or "#" and a page.
+func (s *service) openWindow(to string) error {
+	return openWindow("http://" + adminAddr + "/open?ticket=" + s.tickets.issue() + to)
+}
+
+func (s *service) notifyHere(text string) {
+	if s.set.get().Quiet {
+		return
+	}
+	if err := s.showNotification(text); err != nil {
+		slog.Error("notification not shown", "err", err)
+	}
+}
+
+func (s *service) showNotification(text string) error {
+	return notifyUser(text, func() {
+		if err := s.openWindow(""); err != nil {
+			slog.Error("window not opened", "err", err)
+		}
+	})
 }
 
 func (s *service) stop(code int) {
@@ -95,7 +117,7 @@ func (s *service) watch(ctx context.Context) {
 		case time.Since(lastOnline) > restartAfter:
 			s.stop(exitRestart)
 		case time.Since(lastOnline) > alertAfter:
-			s.health.set("whatsapp", "WhatsApp is disconnected; still retrying. "+s.whatsapp.LastError())
+			s.health.set("whatsapp", "WhatsApp is disconnected; still retrying. Open whatsMCP to reconnect. "+s.whatsapp.LastError())
 		}
 
 		if err := s.gate.rememberOwner(false); err != nil {

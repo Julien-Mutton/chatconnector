@@ -93,6 +93,9 @@ func supervise(dir string, background bool) error {
 		var stderr bytes.Buffer
 		child := exec.CommandContext(ctx, exe)
 		child.Env = append(os.Environ(), childEnv+"=1")
+		if runtime.GOOS == "android" {
+			child.Stdout = os.Stdout // carries the notifications
+		}
 		child.Stderr = &tailWriter{buf: &stderr, also: os.Stderr}
 		if runtime.GOOS != "windows" {
 			child.Cancel = func() error { return child.Process.Signal(syscall.SIGTERM) }

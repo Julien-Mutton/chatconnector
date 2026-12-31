@@ -12,8 +12,11 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.util.Log;
-import java.io.File;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 /** Keeps the whatsMCP program running. The permanent notification is what stops Android from ending it. */
 public class ServerService extends Service {
@@ -33,13 +36,10 @@ public class ServerService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        getSystemService(NotificationManager.class).createNotificationChannel(
-            new NotificationChannel("server", "Server", NotificationManager.IMPORTANCE_LOW));
-        Notification notification = new Notification.Builder(this, "server")
-            .setSmallIcon(R.drawable.status)
-            .setContentTitle("whatsMCP is running")
-            .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
-            .build();
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel("server", "Server", NotificationManager.IMPORTANCE_LOW));
+        manager.createNotificationChannel(new NotificationChannel("alerts", "Problems", NotificationManager.IMPORTANCE_HIGH));
+        Notification notification = notification("server").setContentTitle("whatsMCP is running").build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, notification);
         if (awake == null) {
@@ -51,14 +51,31 @@ public class ServerService extends Service {
         return START_STICKY;
     }
 
+    private Notification.Builder notification(String channel) {
+        return new Notification.Builder(this, channel)
+            .setSmallIcon(R.drawable.status)
+            .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    /** Shows what the program reports in lines that start with NOTIFY. Its other output is in its log file already. */
+    private void follow(InputStream output) throws IOException {
+        BufferedReader lines = new BufferedReader(new InputStreamReader(output, StandardCharsets.UTF_8));
+        for (String line; (line = lines.readLine()) != null; ) {
+            if (!line.startsWith("NOTIFY ")) continue;
+            String text = line.substring(7);
+            getSystemService(NotificationManager.class).notify(2, notification("alerts").setContentTitle("whatsMCP")
+                .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true).build());
+        }
+    }
+
     private void run() {
-        File nowhere = new File("/dev/null"); // the program writes its own log file
         try {
             // Android can end this app without ending the program it had started.
             program(this, "pkill", "-f", path(this)).start().waitFor();
             synchronized (this) {
-                server = program(this, path(this), "--background").redirectErrorStream(true).redirectOutput(nowhere).start();
+                server = program(this, path(this), "--background").redirectErrorStream(true).start();
             }
+            follow(server.getInputStream());
             Log.i("whatsMCP", "server ended with " + server.waitFor());
         } catch (IOException | InterruptedException e) {
             Log.e("whatsMCP", "server not started", e);

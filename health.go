@@ -11,7 +11,7 @@ import (
 
 const (
 	minFreeDisk    = 1 << 30
-	alertAfter     = 5 * time.Minute
+	alertAfter     = 2 * time.Minute
 	restartAfter   = 30 * time.Minute
 	maxPublicFails = 3
 )
@@ -24,10 +24,11 @@ type health struct {
 	mu       sync.Mutex
 	problems map[string]string
 	ntfyURL  func() string
+	local    func(text string) // shows it on this device
 }
 
-func newHealth(ntfyURL func() string) *health {
-	return &health{problems: map[string]string{}, ntfyURL: ntfyURL}
+func newHealth(ntfyURL func() string, local func(string)) *health {
+	return &health{problems: map[string]string{}, ntfyURL: ntfyURL, local: local}
 }
 
 func (h *health) set(key, text string) {
@@ -63,6 +64,7 @@ func (h *health) list() []string {
 
 func (h *health) notify(text string) {
 	slog.Warn(text)
+	h.local(text)
 	to := h.ntfyURL()
 	if to == "" {
 		return

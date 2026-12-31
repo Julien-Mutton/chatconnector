@@ -50,14 +50,15 @@ code { overflow-wrap: anywhere }
 <p class="muted">Then come back here and use the new password.</p>
 </details>{{end}}
 
-{{define "forgot"}}{{template "head"}}
-<p>You can set a new password in the whatsMCP app. If you forgot the old one, it can send a code to your WhatsApp.</p>
-{{if eq . "android"}}<a class="button" href="whatsmcp://password">Open whatsMCP</a>
-{{else}}<form method="post" action="/forgot"><button class="primary">Open whatsMCP</button></form>{{end}}{{end}}
+{{define "open-app"}}{{template "head"}}
+{{if eq .Path "/forgot"}}<p>You can set a new password in the whatsMCP app. If you forgot the old one, it can send a code to your WhatsApp.</p>
+{{else}}<p>The whatsMCP app shows what happened and what you can do.</p>{{end}}
+{{if .Android}}<a class="button" href="whatsmcp://password">Open whatsMCP</a>
+{{else}}<form method="post" action="{{.Path}}"><button class="primary">Open whatsMCP</button></form>{{end}}{{end}}
 
-{{define "forgot-opened"}}{{template "head"}}
-<p>The whatsMCP window is opening. Set the new password there, then go back to the page that asked for it.</p>
-<p class="muted">No window? Open whatsMCP from your applications and choose Settings &rarr; Change password.</p>{{end}}
+{{define "app-opened"}}{{template "head"}}
+<p>The whatsMCP window is opening.{{if eq .Path "/forgot"}} Set the new password there, then go back to the page that asked for it.{{end}}</p>
+<p class="muted">No window? Open whatsMCP from your applications.{{if eq .Path "/forgot"}} Choose Settings &rarr; Change password.{{end}}</p>{{end}}
 
 {{define "message"}}{{template "head"}}<p>{{.}}</p>{{end}}
 

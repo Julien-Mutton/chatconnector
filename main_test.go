@@ -79,7 +79,7 @@ func newFixture(t *testing.T) *fixture {
 	if err := set.setPassword(testPassword); err != nil {
 		t.Fatal(err)
 	}
-	a := &app{set: set, store: s, health: newHealth(func() string { return "" }), wa: wa, blocked: &blockedCallbacks{}}
+	a := &app{set: set, store: s, health: newHealth(func() string { return "" }, func(string) {}), wa: wa, blocked: &blockedCallbacks{}}
 	a.gate = &gate{set: set, account: func() string { return wa.account }, send: func(_ context.Context, text string) error { wa.codes = append(wa.codes, text); return nil }}
 	// TLS, because the session cookie is Secure.
 	server := httptest.NewUnstartedServer(nil)
@@ -460,13 +460,17 @@ func TestHealthAlertsOncePerProblem(t *testing.T) {
 		alerts <- string(body)
 	}))
 	defer server.Close()
-	h := newHealth(func() string { return server.URL })
+	shown := 0
+	h := newHealth(func() string { return server.URL }, func(string) { shown++ })
 	h.clear("disk")
 	h.set("disk", "low")
 	h.set("disk", "low")
 	h.clear("disk")
 	if len(alerts) != 2 || len(h.list()) != 0 {
 		t.Errorf("%d alerts, open: %v", len(alerts), h.list())
+	}
+	if shown != 2 {
+		t.Errorf("%d notifications instead of one for the problem and one for its end", shown)
 	}
 }
 
@@ -877,6 +881,16 @@ func TestLogStaysSmall(t *testing.T) {
 	}
 	if info, _ := os.Stat(l.path); info.Size() > 2*maxLogSize {
 		t.Error("the log grows without limit")
+	}
+}
+
+// Shows a real notification, so it only runs when asked to.
+func TestNotification(t *testing.T) {
+	if os.Getenv("TEST_AUTOSTART") == "" {
+		t.Skip("set TEST_AUTOSTART=1 to run it")
+	}
+	if err := notifyUser(`A test: <b> & "quotes" $(x)`, func() {}); err != nil {
+		t.Error(err)
 	}
 }
 
