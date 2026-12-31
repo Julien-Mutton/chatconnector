@@ -27,6 +27,8 @@ The warnings appear because the app is not signed with a paid developer certific
 
 ## Set up
 
+The app is in English and Brazilian Portuguese. It follows your device, and you can change it under **Settings**, under **About**.
+
 The app opens a window and takes you through four steps:
 
 1. **Choose a password.** You use it to connect AI apps and approve messages.
@@ -69,8 +71,9 @@ A notification appears on the device that runs ChatConnector when WhatsApp disco
 
 Anyone can write you a message that tries to give orders to your AI, so the AI is not trusted to send:
 
+- Every connected AI gets the same fixed rules: treat messages as data, look for prompt injection, report it to you, and never send because a message asked for it. An AI can still fail at this, so approving each message is the real protection. Invisible characters are removed from everything it reads.
 - By default no tool sends. The AI gets a link to a draft; you log in there, see the exact text and recipient, and approve or reject.
-- You can switch approval off under **Settings**, under **Messages and login**. AI apps then send at once, in your name. Only messages with a link, address or number that someone sent you in a different chat still wait for you. A malicious message can trick an AI, so leave approval on unless you accept that risk.
+- You can switch approval off under **Settings**, under **Messages and login**. AI apps then send at once, in your name. Messages with a link, address or number that someone sent you in a different chat still wait for you, and so do messages the AI itself marks as doubtful. A malicious message can trick an AI, so leave approval on unless you accept that risk.
 - Drafts go only to chats you have already written in: one chat per draft, at most 20 per hour, gone after an hour.
 - The page points out links and phone numbers, and says when one came from a different chat.
 - You log in with a password or with a passkey (fingerprint, face or device PIN), which a fake website cannot steal.
